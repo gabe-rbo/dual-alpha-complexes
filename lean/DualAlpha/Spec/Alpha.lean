@@ -281,7 +281,7 @@ theorem local_of_oracle (h : OracleCorrect mem p r) (hn : NearCovers near p r) :
   intro σ hσ u hu v hv huv
   exact hn u v huv (alphaMem_local ((h σ ⟨u, hu⟩).1 hσ) hu hv)
 
-/-- **The carried alpha complex is exact.** With a correct oracle and a candidate graph containing
+/-- **The delta procedure is exact.** With a correct oracle and a candidate graph containing
 all pairs within `2r`, the delta procedure's level `k` is exactly the set of `k`-simplices of
 `Alpha(p, r)`. -/
 theorem delta_alpha_exact (h : OracleCorrect mem p r) (hn : NearCovers near p r) (k : ℕ)

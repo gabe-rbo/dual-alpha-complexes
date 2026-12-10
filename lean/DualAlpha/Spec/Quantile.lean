@@ -4,7 +4,7 @@ import Mathlib
 # Order statistics are monotone: the `s0` upper bound
 
 `s0′ = 2·q95 d(F(z), Y) ≥ 2·q95 d(P F(z), P Y)` for a 1-Lipschitz `P`
-(`carried_alpha.quantile_radius`, numpy's `quantile`, method "linear").
+(the 95% quantile as numpy's `quantile`, method "linear").
 
 * `IsOrderStat a k v` — `v` is the `k`-th smallest (0-indexed) value of the finite family `a`:
   at least `k + 1` entries are `≤ v` and at most `k` are `< v`. This is exactly the `k`-th entry

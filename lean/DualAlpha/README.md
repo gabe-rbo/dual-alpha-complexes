@@ -1,16 +1,13 @@
-# `lean/Synthetic/` — the alpha-complex engine: written in Lean, proved, compiled to C
+# `lean/DualAlpha/` — the alpha-complex engine: written in Lean, proved, compiled to C
 
-(Extracted from the TabularTopology research repository; references to its `docs/findings/*` are to that repository.)
+The VERIFIED REFERENCE engine (`DUALALPHA_ENGINE=lean`, opt in; the Python/PyTorch path is the default and is faster on a GPU;
+Python side: `src/dualalpha/verified/engine.py`): the alpha complex `A_0` of a point cloud and the incremental
+(delta) chain `A_0 → A_1 → … → A_l` with its delta record, for a whole sequence of point clouds, in one process. The
+application logic is Lean code; Lean's compiler emits the C; the proofs are about the very definitions that are
+compiled (erased at runtime). The Python float path (`src/dualalpha/alpha.py`) stays as the readable reference,
+compared with the engine only in the tests (`tests/test_engine.py`, `tests/test_verified_alpha.py`).
 
-The VERIFIED REFERENCE of the complexes stage (`DUALALPHA_ENGINE=lean`, opt in since 10 Dec 2026; the production path is the Python one, the default, faster on a GPU; `src/dualalpha/verified/engine.py`):
-the alpha complex `A_0` of the certified input rows and the carried chain `A_0 → A_1 → … → A_l` with its
-delta record, for every state of an item, in one process. The application logic is Lean code; Lean's
-compiler emits the C; the proofs are about the very definitions that are compiled (erased at runtime).
-The Python float path (`src/dualalpha/alpha.py`) stays as the readable reference, compared with the
-engine only in the tests (`tests/test_engine.py`, `tests/test_verified_alpha.py`).
-
-Findings, measurements and what changed in the pipeline: `docs/findings/lean_c_geometry_2026-12-09.md`
-(and the first version, `docs/findings/verified_alpha_lean_2026-12-09.md`).
+Measurements: `docs/benchmarks_context.md`.
 
 ## Layout
 
@@ -25,12 +22,13 @@ Findings, measurements and what changed in the pipeline: `docs/findings/lean_c_g
 | `Exec/Fast.lean` | core | **the fast decider**: witness description `(u, J, y, δ)` by Bareiss/Cramer on a `k × k` minor, checked by `checkAcceptW` (only the `k` Cramer rows exactly; norm and Voronoi inequalities through `Int64` filters); rejection through `checkRejectF`, else `checkRejectQ`; any hint source (`decideFastH`); fallback = the first version's exact path |
 | `Exec/Delta.lean` | core + `Std.HashSet` | balls, per-vertex float contexts (`ballCtx`), edge candidates, alpha-neighbour lists (scanned over the `2r`-ball), constraint sets (`interS`, `linkSet`, `cliqueSet`), the lazy cofaces by merge walks (`upCands`, `up`), **the look-ahead top-down pass** (`pseudoFrom`, `topDown`, any filter `keep`), the levels, `build`, the merge-walk record, `deltaStepOf` / `deltaStep` |
 | `Exec/Chain.lean` | core | **the chain with the builds in parallel**: `chainSeq` (the sequential iteration of `deltaStep`), `chainPar` (a window of builds as tasks, recorded in order, each result folded into the output at once) |
-| `Main.lean` | core | the `verified_alpha` executable: one state, or a **chain** (`chainPar`; prev kept in memory); `--serve`: many requests per process |
-| `Proofs/*.lean` | Mathlib, `Carried` | the theorems below; `Proofs/Axioms.lean` prints their axioms |
+| `Main.lean` | core | the `verified_alpha` executable: one step, or a **chain** (`chainPar`; prev kept in memory); `--serve`: many requests per process |
+| `Spec/*.lean` | Mathlib | the specification: alpha membership, the delta procedure and its record, the interleaving chain, event classification |
+| `Proofs/*.lean` | Mathlib, `DualAlpha.Spec` | the theorems below; `Proofs/Axioms.lean` prints their axioms |
 
 ## What is proved
 
-The specification is `Carried` (`DualAlpha.Spec.level` / `cand` / `record`, the alpha membership `alphaMem`), with
+The specification is `DualAlpha.Spec` (`DualAlpha.Spec.level` / `cand` / `record`, the alpha membership `alphaMem`), with
 the **true** oracle `memT σ = decide (alphaMem p r σ)` and the code's exact `2r` graph.
 
 | theorem | statement |
@@ -50,13 +48,13 @@ the **true** oracle `memT σ = decide (alphaMem p r σ)` and the code's exact `2
 | **`mem_upCands`**, `upCands_sorted` | the clique extensions of `τ` by merge walks over the sorted alpha-neighbour lists are exactly the vertices `v > last τ` adjacent to every vertex of `τ` (no edge-set hashing in `up`) |
 | `edge_near`, `anbArr_getD` | an alpha edge is a `2r` pair, so the alpha-neighbour list of `u` is computed over `u`'s `2r`-ball only |
 | `filterB_eq` | the borrowed (`@&`) filter is `List.filter` |
-| **`chainPar_eq`** | the chain mode (builds of a window of states as tasks, any window, any fold of the results) **is** `chainSeq`, the sequential iteration of `deltaStep`; so `deltaStep_spec` holds for every state of the compiled chain |
+| **`chainPar_eq`** | the chain mode (builds of a window of steps as tasks, any window, any fold of the results) **is** `chainSeq`, the sequential iteration of `deltaStep`; so `deltaStep_spec` holds for every step of the compiled chain |
 | **`build_exact`** | `build C d = some L` ⇒ level `k ≤ d` read as Finsets is exactly `{σ : |σ| = k+1, alphaMem p r σ}` |
 | `build_sorted` | each level is strictly lexicographic, of strictly increasing rows |
 | `record_spec`, **`deltaStep_spec`** | the compiled record (deleted / kept / inserted rows and the four counts) is `DualAlpha.Spec.record` of the specification, for any well-formed `prev` |
 | `alphaMem_smul` | similarity invariance: the integer configuration has the float64 input's complex |
 
-`#print axioms` (in `Proofs/Axioms.lean`, shown by `lake build Synthetic`): every theorem depends only on
+`#print axioms` (in `Proofs/Axioms.lean`, shown by `lake build DualAlpha`): every theorem depends only on
 `propext`, `Classical.choice`, `Quot.sound`. No `sorry`, no `native_decide`, no new axiom, no `@[extern]`,
 no `implemented_by`.
 
@@ -73,7 +71,7 @@ no `implemented_by`.
 | an input file that does not hold exactly the integers its counts announce (truncated / trailing) | **REFUSED** by the I/O shell (status 2; `test_truncated_or_overlong_input_is_refused`; before: missing integers were read as `0`, status 0) |
 | `prev` given by Python is well formed (sorted rows, lexicographic) | **CHECKED at runtime** (O(n), `wellFormed`; proved sufficient: `wellFormed_sound`); refused otherwise |
 | float64 → integer conversion (`dyadic_config`) is exact | **TESTED** bit for bit (`test_dyadic_config_is_exact`) |
-| the engine's output equals the Python reference | **TESTED** on all pilot items (A_0 and 3-state chains, every field), random clouds in R², R³, R⁵, R⁷, exact ties; golden outputs byte for byte (`tests/golden/`) |
+| the engine's output equals the Python reference | **TESTED** on a pool of test inputs (A_0 and 3-step chains, every field), random clouds in R², R³, R⁵, R⁷, exact ties; golden outputs byte for byte (`tests/golden/`) |
 | the decider never stays undecided | **TESTED** (completeness not proved: `none` makes the run fail loudly, never observed; `test_undecided_status_raises`) |
 | the Lean kernel, the Lean compiler and runtime (GMP `Int`, `Std.HashSet`, `Task`), the C compiler, the I/O shell (`Main.lean`) | **ASSUMED** (trusted base) |
 | the float hints (`Hint.lean`, `FloatHint.lean`, `Solver.lean`), the float filter of the look-ahead (`floatAccepts`), the ball contexts (`ballCtx`, `edgeHint`) | **UNTRUSTED** — their output is always checked or only chooses what is checked; any output is allowed |
@@ -89,10 +87,10 @@ no `implemented_by`.
 | the `m`-dimensional equalities and the big-integer norm of each witness | `dotE_wit` (Cramer rows), `normOK_sound` (`Int64` filter) |
 | GMP arithmetic in 99% of the rejection certificates | `checkRejectF_sound` (`Int64` filter on coarse coordinates) |
 | lexsorts, deduplication, `isin_rows` | `build_sorted`, `up_rep` (generation order), `isinS_eq` (merge walk) |
-| re-reading / re-sorting `prev` between states | chain mode: `prev` is the previous output, sorted by `build_sorted` |
+| re-reading / re-sorting `prev` between steps | chain mode: `prev` is the previous output, sorted by `build_sorted` |
 | the clique tests of `up` by edge-set lookups (allocating `[u, v]`, hashing) and the `N²` scan of the alpha-neighbour lists | `mem_upCands` (merge walks), `edge_near` (only the `2r`-ball) |
-| waiting for state `l − 1` before building state `l` | `chainPar_eq`: the complex does not depend on `prev`; builds of a window run in parallel |
-| the per-state parallel re-verification (`VerifiedChecker`, removed 10 Dec 2026) | the engine IS the production path (`build_exact`, `deltaStep_spec`) |
+| waiting for step `l − 1` before building step `l` | `chainPar_eq`: the complex does not depend on `prev`; builds of a window run in parallel |
+| a separate per-step parallel re-verification | the engine IS the production path (`build_exact`, `deltaStep_spec`) |
 
 ## Build
 
@@ -103,7 +101,7 @@ curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh
 source ~/.elan/env
 cd lean
 lake build verified_alpha    # ~1-2 min; lean/.lake/build/bin/
-lake exe cache get && lake build Synthetic           # the proofs (optional; prints the axioms)
+lake exe cache get && lake build DualAlpha           # the proofs (optional; prints the axioms)
 ```
 
 macOS arm64: the same commands (elan ships `aarch64-apple-darwin`; install the Xcode command line tools once).
@@ -116,16 +114,16 @@ A = EN.alpha_complex(points, r, max_dim)                       # {k: (n_k, k+1) 
 steps = EN.alpha_chain(A0, [(Y_1, r_1), (Y_2, r_2)], max_dim)  # [dict(A, d (the record), seconds_delta)]
 ```
 `DUALALPHA_ENGINE=python` gives the same dicts from the Python reference. Executable: `verified_alpha INPUT OUTPUT`
-(formats in `Main.lean`; the chain format starts with the integer 4848). Chain window (states built at
+(formats in `Main.lean`; the chain format starts with the integer 4848). Chain window (steps built at
 once): `DUALALPHA_ENGINE_WINDOW`, default half the cores (`nproc`) clamped to 2–8. Persistent mode:
 `verified_alpha --serve` reads one `INPUT OUTPUT` request per line on stdin and writes the exit status
 (`0`, `3` refused/undecided, `1` I/O or parse error, `2` bad request line) as one line on stdout; it saves
-the process start (~5–8 ms) per item. On status `1` the OUTPUT file is NOT written (a file left by an earlier
+the process start (~5–8 ms) per request. On status `1` the OUTPUT file is NOT written (a file left by an earlier
 request with the same path is stale): a client must read OUTPUT only after `0` or `3`; paths cannot contain
 spaces or tabs (such a line is answered `2`). The Python binding uses it (`src/dualalpha/verified/engine.run_exe`: one
 persistent `Popen` per process, restarted once if it dies; OUTPUT deleted before each request; one-shot form
 for paths with whitespace or `DUALALPHA_ENGINE_SERVE=0`).
 
-Measured (10 Dec 2026, 2 shared cores; findings §11): A_0 from scratch, Lean / Python float —
-ppc c0 3.27 / 4.25 s, S³/Q8 c0 4.79 / 5.49 s, S³ c1 0.46 / 0.76 s, tiny items 0.026 / 0.018 s;
-3-state chains: ppc c1 9.8 / 12.3 s, S³ c1 3.4 / 5.8 s.
+Measured (10 Dec 2026, 2 shared cores; see `docs/benchmarks_context.md`): A_0 from scratch, Lean / Python float —
+ppc c0 3.27 / 4.25 s, S³/Q8 c0 4.79 / 5.49 s, S³ c1 0.46 / 0.76 s, tiny inputs 0.026 / 0.018 s;
+3-step chains: ppc c1 9.8 / 12.3 s, S³ c1 3.4 / 5.8 s.

@@ -1,0 +1,258 @@
+# Dual Alpha Complexes
+
+Alpha complexes **without the Delaunay triangulation**, by dual active set quadratic programming, in PyTorch
+(CPU / CUDA / Apple MPS), with exact verification of every verdict, an incremental ("delta") version for
+sequences of point clouds, and a Lean 4 formalization of the decision procedure.
+
+> **Credit.** This is an independent reimplementation and extension of the dual active set method of
+> E. Carlsson and J. Carlsson, *Computing the alpha complex using dual active set quadratic programming*
+> ([arXiv:2310.00536](https://arxiv.org/abs/2310.00536)). **All credit for the method is theirs.** Their reference
+> implementation is a set of MAPLE worksheets (see the paper); ours shares no code with it. Please cite their paper
+> (BibTeX below) whenever you use this software.
+
+Developed as part of the *TabularTopology* project (topology of TabPFN v2 representations) by Gabriel Ribeiro,
+Universidade Federal de Minas Gerais (UFMG), Belo Horizonte, Brazil.
+
+## Contents
+
+1. [The alpha complex](#the-alpha-complex)
+2. [What this repository adds](#what-this-repository-adds)
+3. [Correctness](#correctness)
+4. [Install](#install) · [Quickstart](#quickstart) · [API](#api)
+5. [Lean](#lean) · [Tests](#tests) · [Benchmarks](#benchmarks)
+6. [Limitations](#limitations) · [Citation](#citation) · [License](#license)
+
+## The alpha complex
+
+Let `S = {x_1, ..., x_N}` be points in `R^m` and `r >= 0`. The radius-restricted Voronoi cell of `x` is
+`V_x(r) = V_x ∩ B(x, r)`. The **alpha complex** `Alpha(S, r)` consists of the simplices `{x_0, ..., x_k}` whose
+radius-restricted cells have a common point. It is the nerve of the cells, hence homotopy equivalent to the union
+of the balls `B(x, r)` (nerve lemma), and it is a subcomplex of the Delaunay triangulation.
+
+Classical algorithms start by building the whole Delaunay triangulation, which becomes intractable as the ambient
+dimension grows even when the alpha complex itself is small. Carlsson and Carlsson instead decide, simplex by
+simplex, whether the cells intersect — a small quadratic program — and use Lagrangian duality so that the
+algorithm *rules simplices out* by exhibiting dual certificates rather than ruling them in. Simplices are
+generated lazily from the faces already accepted, so the Delaunay triangulation never appears.
+
+## What this repository adds
+
+All of the following are engineering and verification contributions on top of the method; none changes the
+mathematics of the original algorithm.
+
+- **GPU batching.** Candidate simplices of one dimension are decided in large batches (batched Gram matrices,
+  batched active-set iterations) on CUDA, MPS or CPU, with memory-budgeted chunking and automatic retry at a smaller
+  budget on out-of-memory.
+- **A float32 screen with exact confirmation.** A fast float32 pass proposes verdicts; every verdict that is kept
+  is confirmed in float64 against its certificate, and the undecided or borderline ones go to **exact rational
+  arithmetic** (`exact_decide`, on the dyadic representation of the float64 input).
+- **Incremental delta across filtrations and sequences.** `alpha_complex_delta` and `delta_chain` take the complex
+  of the previous point cloud (or radius) and return only which simplices leave and which enter, testing exactly
+  the from-scratch builder's candidate set.
+- **Top-down face inheritance.** In high dimensions, faces of an accepted simplex are accepted without a QP, so
+  exact witnesses are needed only for maximal simplices (a look-ahead pass; formalized as `topDown_sound`).
+- **A link mode** that restricts every QP to the link of the simplex's vertex and the common `2r`-ball.
+- **A formally verified reference in Lean 4**: an executable engine (compiled to C) whose output is the alpha
+  complex of the integer configuration, with theorems about the *compiled definitions*.
+
+A comparison with the original MAPLE implementation has **not** been done; it is future work. This README makes no
+claim about relative speed against the original code.
+
+## Correctness
+
+Every verdict of the engine is backed by a certificate that can be checked independently of how it was found:
+
+- **Acceptance** (`σ` is in the alpha complex) is certified by a feasible point of the primal problem satisfying
+  the KKT conditions: an explicit witness inside all the radius-restricted cells of `σ`'s vertices
+  (`kkt_report`, `primal_is_feasible`; Lean `checkAccept_sound`, `checkAcceptW_sound`).
+- **Rejection** (`σ` is not in the complex) is certified by **weak duality**: nonnegative multipliers whose dual
+  value exceeds the bound, so no feasible point exists (Lean `checkReject_sound`, `checkRejectF_sound`).
+- **Exact arithmetic.** Every float64 is a dyadic rational, so the input is converted *exactly* to integers
+  (`dualalpha.verified.binding.dyadic_config`); the alpha complex is invariant under the similarity used
+  (`alphaMem_smul`), and the certificates are checked in integer / rational arithmetic. The Lean engine uses
+  proved-exact `Int64` filters before falling back to big integers.
+- **Untrusted hints.** Float solvers only *propose*; whatever they propose is checked, so any (even wrong) hint
+  yields a correct verdict or none.
+
+### Lean theorems
+
+Statement of the specification: `Carried.alphaMem` (membership), `Carried.level` / `cand` / `record`
+(the layers and the delta record). Theorems (full table and discussion in [`lean/Synthetic/README.md`](lean/Synthetic/README.md)):
+
+| theorem | meaning |
+|---|---|
+| `build_exact` | level `k` of the engine's output is exactly `{σ : \|σ\| = k+1, alphaMem σ}` |
+| `build_sorted` | every level is strictly lexicographic with increasing rows |
+| `deltaStep_spec`, `record_spec` | the compiled delta record (deleted / kept / inserted, four counts) equals `Carried.record` |
+| `chainPar_eq` | building a window of states concurrently and recording in order is the sequential chain |
+| `topDown_sound` (`pseudo_ok_from`) | the top-down inheritance pass is exact, whatever float filter chooses its levels |
+| `decideAccH_sound`, `decideFastH_sound` | every verdict of the decider is alpha membership, for any untrusted hint |
+| `checkAcceptW_sound`, `checkRejectF_sound`, `checkReject_sound` | the acceptance / rejection certificate checks are sound |
+| `qp_lift` | restricting the QP to the link and the common `2r`-ball is exact |
+| `nearF_eq`, `slackGe0_iff`, `bitBound_spec` | the `Int64` filters decide exactly and cannot overflow |
+| `alphaMem_smul` | the integer configuration has the same complex as the float64 input |
+
+### PROVED / TESTED / ASSUMED
+
+| claim | status |
+|---|---|
+| the engine's level `k` is the alpha complex of the parsed (integer) configuration | **PROVED** (`build_exact`) |
+| the engine's delta record is the specification's | **PROVED** (`deltaStep_spec`) |
+| the `Int64` filters and the certificate shortcuts are exact | **PROVED** (`nearF_eq`, `slackGe0_iff`, `checkRejectF_sound`, `checkAcceptW_sound`) |
+| the top-down pass and the link / `2r`-ball restrictions are exact | **PROVED** (`topDown_sound`, `qp_lift`) |
+| `prev` handed in by Python is well formed | **CHECKED at runtime**, proved sufficient (`wellFormed_sound`) |
+| float64 → dyadic integer conversion is exact | **TESTED** bit for bit (`test_dyadic_config_is_exact`) |
+| the Python float path equals the Lean engine | **TESTED** (random clouds in several dimensions, exact ties, golden outputs byte for byte) |
+| the decider never stays undecided (completeness) | **TESTED, not proved**: an undecided simplex fails loudly, never silently |
+| Lean kernel, compiler and runtime, GMP, the C compiler, the I/O shell `Main.lean` | **ASSUMED** (trusted base) |
+| float hints (`Hint`, `FloatHint`, `Solver`), the float look-ahead filter, ball contexts | **UNTRUSTED** (always checked, or only choose what is checked) |
+
+The **trusted base** is therefore: the Lean kernel and its axioms (`propext`, `Classical.choice`, `Quot.sound`),
+the Lean compiler/runtime and C toolchain, and the small I/O shell that parses input and prints output. The
+PyTorch path is not itself verified; it is *tested* against the Lean engine.
+
+## Install
+
+Python >= 3.11. The versions of the research repository this was extracted from are in `requirements.txt`
+(numpy 2.5.4, scipy 1.18.1, torch 2.14.1); the package declares looser lower bounds
+(`numpy>=2.0, scipy>=1.14, torch>=2.4`). The test suite was run here with numpy 2.4.6, scipy 1.17.1 and
+torch 2.11.0 (CPU).
+
+```bash
+pip install -e ".[test]"
+```
+
+Optional, for the verified reference: the Lean toolchain (elan, `lean/lean-toolchain`) and `cd lean && lake build verified_alpha`
+(see [Lean](#lean)). The Python path needs no Lean.
+
+## Quickstart
+
+```python
+import numpy as np
+from dualalpha import alpha_complex
+
+P = np.random.default_rng(0).normal(size=(200, 3)); P /= np.linalg.norm(P, axis=1, keepdims=True)  # a sphere
+A = alpha_complex(P, radius=0.3, max_dim=2)          # {k: (n_k, k+1) int64 rows in lexicographic order}
+print({k: len(v) for k, v in A.items()})              # {0: 200, 1: 588, 2: 387} (CPU)
+```
+
+`radius` is a **radius** (balls `B(x, r)`); edges are pairs at distance `<= 2r`. The device is chosen
+automatically (CUDA, else MPS, else CPU); pass `device="cpu"` to force it.
+
+## API
+
+| function | purpose |
+|---|---|
+| `dualalpha.alpha_complex(points, radius, max_dim, engine_=None, device=None)` | the complex as `{k: rows}`; `engine_` is `"python"` (default) or `"lean"` (the verified reference; env `DUALALPHA_ENGINE`) |
+| `dualalpha.alpha.alpha_complex_dual(points, radius, max_dim=None, power=None, device=None, return_detail=False, weights=True, ...)` | the full builder: weighted balls (`power`), returns a `SimplicialComplex` or an `AlphaResult` with per-simplex filtration weights, KKT witnesses and statistics |
+| `dualalpha.alpha.alpha_complex_delta(points, radius, previous, max_dim, neighbours="alpha", ...)` | the complex as a delta from `previous`: arrays plus `deleted` / `kept` / `inserted` rows and test counts |
+| `dualalpha.delta_step(prev, Y, r, max_dim)`, `dualalpha.delta_chain(A0, [(Y_1, r_1), ...], max_dim, workers=None)` | a step / a chain `A_0 → A_1 → …` of the carried complex (`workers > 1` builds states concurrently) |
+| `dualalpha.alpha_chain(A0, states, max_dim, engine_=None)` | the same chain with either engine |
+| `dualalpha.alpha.exact_decide(points, power, x, neighbours, J, radius)` | exact rational decision for one simplex, with certificate |
+| `dualalpha.alpha.kkt_report`, `primal_is_feasible` | independent checks of an acceptance certificate |
+| `dualalpha.verified.verified_alpha`, `verified_delta`, `dyadic_config` | direct binding to the Lean executable and the exact dyadic conversion |
+| `dualalpha.simplicial.SimplicialComplex` | closure-checked complex, boundary matrices, links, skeleta, Rips complexes |
+
+Environment knobs: `DUALALPHA_MEM_BUDGET_GIB`, `DUALALPHA_GPU_SHARE`, `DUALALPHA_TOPDOWN`, `DUALALPHA_PRUNE`,
+`DUALALPHA_ENGINE`, `DUALALPHA_BIN` (path to `verified_alpha`), `DUALALPHA_STATES` (concurrent states in `delta_chain`).
+Memory is budgeted per device (`mem_budget=`); on a CUDA out-of-memory error the build is retried with half the budget.
+
+## Lean
+
+`lean/` contains the specification (`Carried`, Mathlib) and the engine with its proofs (`Synthetic`: `Exec/` uses
+Lean core only; `Proofs/` uses Mathlib and `Carried`). Pinned: Lean `v4.36.0`, Mathlib rev
+`65df78ff81d1b61418f75fb685859409b5a85754` (`lean/lakefile.toml`, `lean/lake-manifest.json`).
+
+```bash
+curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+cd lean
+lake build verified_alpha          # the executable only (Lean core; ~1-2 min)  ->  lean/.lake/build/bin/verified_alpha
+lake exe cache get && lake build   # specification + proofs (Mathlib's compiled cache is ~5 GB)
+```
+
+Axiom audit: `lean/Synthetic/Proofs/Axioms.lean` contains `#print axioms` for every theorem above; building it
+prints them. `LEAN_BUILD_RESULT_PLACEHOLDER`
+
+The Python binding finds the executable via `DUALALPHA_BIN`, `lean/.lake/build/bin/verified_alpha`, or `PATH`;
+with it built, `alpha_complex(..., engine_="lean")` and the engine tests run.
+
+## Tests
+
+```bash
+pytest -q           # TEST_RESULT_PLACEHOLDER
+```
+
+The suite covers: alpha complex vs an independent Delaunay-Cech construction (same Betti numbers, subcomplex),
+KKT/primal checks, exact ties (cocircular, grids, cospherical), weighted balls, GPU/CPU agreement (skipped without
+a device), memory-budgeted batching and OOM retry, delta == from scratch along chains of stretches, compressions,
+gluings and tearings in R^2, R^3 and R^60, the top-down pass, the exact dyadic conversion, and (when the Lean
+executable is built) byte-for-byte golden outputs, the persistent `--serve` mode, and Lean == Python on random clouds
+and chains. Tests that need CUDA/MPS or the Lean binary skip when those are absent.
+
+## Benchmarks
+
+`benchmarks/bench.py` generates spheres, a torus, a Veronese projective plane and a high-ambient sphere in code
+(no external data), times Python CPU / GPU (if available) / Lean on `A_0` plus a 3-state chain, and asserts that
+all paths return identical complexes and delta records.
+
+```bash
+python benchmarks/bench.py --quick       # smoke test
+python benchmarks/bench.py               # larger clouds
+```
+
+`BENCH_PLACEHOLDER`
+
+Earlier measurements from the origin repository (Apple M1 CPU/MPS, a partial Colab L4 run, the Lean engine) are
+tabulated, with their hardware and caveats, in [`docs/benchmarks_context.md`](docs/benchmarks_context.md). Summary
+of what they do and do not say: on the M1, the integrated GPU did not help; the Python path was ahead of the Lean
+engine on one large chain and behind on small items and one S^3-quotient; CUDA on the large items was **not
+measured**. **We have not benchmarked against the original MAPLE implementation**, and we make no claim about how
+this code compares with it; that is future work.
+
+## Limitations
+
+- **Decider completeness is not proved.** Soundness of every verdict is proved; that the decider *always finds* a
+  certificate is only tested. If it ever fails, the run stops with `VerifiedUndecided`/`AlphaUndecided`; it never
+  returns a wrong complex silently.
+- **The PyTorch path is not verified.** Its float32 screen and float64 solves are guarded by certificates and
+  exact fallbacks, and tested against the Lean engine, but the Python/Torch code itself is not part of the
+  proofs. Float-path scale limits are checked (`ReferenceScaleError`).
+- **Memory.** Candidate simplices grow quickly with dimension and radius; the builder is chunked to a memory
+  budget and can still run out of memory on very dense complexes (a build runs to the end or fails, never returns
+  a partial complex when `max_simplices=None`).
+- **Ties.** At exact ties `|p - q| = 2r` the edge *test counts* of the two engines can differ by convention; the
+  complexes and the inserted/deleted rows agree.
+- **Scope.** Weighted (power) balls are supported by the Python path; the Lean engine handles the unweighted
+  complex. Only simplices up to `max_dim` are returned (the look-ahead may inspect higher ones internally).
+- **No comparison with the original MAPLE code** (see above).
+
+## Citation
+
+Please cite the method:
+
+```bibtex
+@article{carlsson2023alpha,
+  title   = {Computing the alpha complex using dual active set quadratic programming},
+  author  = {Carlsson, Erik and Carlsson, John},
+  journal = {arXiv preprint arXiv:2310.00536},
+  year    = {2023},
+  eprint  = {2310.00536},
+  archivePrefix = {arXiv},
+  primaryClass  = {math.AT}
+}
+```
+
+and, if this implementation was useful, this repository (see `CITATION.cff`; Gabriel Ribeiro, UFMG; ORCID: TODO;
+repository URL: TODO).
+
+## License
+
+**TODO — to be chosen by the author.** Before choosing, check compatibility with the licensing of the original
+authors' reference code (MAPLE worksheets on E. Carlsson's webpage); our copy of that code carries no explicit
+license file, and this repository does not include it. Until a license is added, all rights are reserved by default.
+
+## Origin
+
+Extracted from the TabularTopology research repository (topology of TabPFN v2 representations, Gabriel Ribeiro,
+UFMG). TabPFN-specific code was removed; modules keep their original long docstrings, some of which mention that
+use case.

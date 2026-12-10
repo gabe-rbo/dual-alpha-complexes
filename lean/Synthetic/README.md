@@ -1,5 +1,7 @@
 # `lean/Synthetic/` — the alpha-complex engine: written in Lean, proved, compiled to C
 
+(Extracted from the TabularTopology research repository; references to its `docs/findings/*` are to that repository.)
+
 The VERIFIED REFERENCE of the complexes stage (`DUALALPHA_ENGINE=lean`, opt in since 10 Dec 2026; the production path is the Python one, the default, faster on a GPU; `src/dualalpha/verified/engine.py`):
 the alpha complex `A_0` of the certified input rows and the carried chain `A_0 → A_1 → … → A_l` with its
 delta record, for every state of an item, in one process. The application logic is Lean code; Lean's
@@ -24,7 +26,6 @@ Findings, measurements and what changed in the pipeline: `docs/findings/lean_c_g
 | `Exec/Delta.lean` | core + `Std.HashSet` | balls, per-vertex float contexts (`ballCtx`), edge candidates, alpha-neighbour lists (scanned over the `2r`-ball), constraint sets (`interS`, `linkSet`, `cliqueSet`), the lazy cofaces by merge walks (`upCands`, `up`), **the look-ahead top-down pass** (`pseudoFrom`, `topDown`, any filter `keep`), the levels, `build`, the merge-walk record, `deltaStepOf` / `deltaStep` |
 | `Exec/Chain.lean` | core | **the chain with the builds in parallel**: `chainSeq` (the sequential iteration of `deltaStep`), `chainPar` (a window of builds as tasks, recorded in order, each result folded into the output at once) |
 | `Main.lean` | core | the `verified_alpha` executable: one state, or a **chain** (`chainPar`; prev kept in memory); `--serve`: many requests per process |
-| `Dev/Stats.lean`, `Dev/Prof.lean` | core | `tt_stats`, `tt_prof`: filter hit rates and phase profile (development only) |
 | `Proofs/*.lean` | Mathlib, `Carried` | the theorems below; `Proofs/Axioms.lean` prints their axioms |
 
 ## What is proved
@@ -101,17 +102,16 @@ The executables need only the Lean toolchain (`lean-toolchain`: v4.36.0); no Mat
 curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
 source ~/.elan/env
 cd lean
-lake build verified_alpha tt_events tt_reduction    # ~1-2 min; lean/.lake/build/bin/
-lake exe cache get && lake build Synthetic Geometry  # the proofs (optional; prints the axioms)
+lake build verified_alpha    # ~1-2 min; lean/.lake/build/bin/
+lake exe cache get && lake build Synthetic           # the proofs (optional; prints the axioms)
 ```
 
-macOS arm64: the same commands (elan ships `aarch64-apple-darwin`; install the Xcode command line tools
-once). Colab / Linux x86_64: `tools/colab/remote/setup_env.sh` does it.
+macOS arm64: the same commands (elan ships `aarch64-apple-darwin`; install the Xcode command line tools once).
 
 ## Interface
 
 ```python
-from topology.verified import engine as EN
+from dualalpha.verified import engine as EN
 A = EN.alpha_complex(points, r, max_dim)                       # {k: (n_k, k+1) int64, lexicographic}
 steps = EN.alpha_chain(A0, [(Y_1, r_1), (Y_2, r_2)], max_dim)  # [dict(A, d (the record), seconds_delta)]
 ```

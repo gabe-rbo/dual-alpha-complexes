@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it together with the original method paper (Carlsson & Carlsson, arXiv:2310.00536)."
+title: "Dual Alpha Complexes: GPU, incremental and Lean-verified alpha complexes by dual active set quadratic programming"
+type: software
+version: 0.1.0
+authors:
+  - family-names: Ribeiro
+    given-names: Gabriel
+    affiliation: "Universidade Federal de Minas Gerais (UFMG), Belo Horizonte, Brazil"
+    # orcid: TODO
+# repository-code: TODO (URL once public)
+# license: TODO
+references:
+  - type: article
+    authors:
+      - family-names: Carlsson
+        given-names: Erik
+      - family-names: Carlsson
+        given-names: John
+    title: "Computing the alpha complex using dual active set quadratic programming"
+    year: 2023
+    journal: "arXiv preprint"
+    notes: "arXiv:2310.00536 [math.AT]"

@@ -8,7 +8,7 @@ authors:
     given-names: Gabriel
     affiliation: "Universidade Federal de Minas Gerais (UFMG), Belo Horizonte, Brazil"
     # orcid: TODO
-# repository-code: TODO (URL once public)
+repository-code: "https://github.com/gabe-rbo/dual-alpha-complexes"
 # license: TODO
 references:
   - type: article

@@ -1,6 +1,6 @@
 > **Nota para o Gabriel (PT).** Envie este e-mail só depois de (1) tornar o repositório público e (2) escolher a licença
 > (e checar a compatibilidade com o código MAPLE deles, que não tem arquivo de licença na nossa cópia).
-> Troque `<REPO URL>` pelo link real. Os e-mails abaixo vêm do PDF do artigo (arXiv v1, 2023); confira se ainda valem.
+> O link do repositório já está preenchido. Os e-mails abaixo vêm do PDF do artigo (arXiv v1, 2023); confira se ainda valem.
 
 ---
 
@@ -17,7 +17,7 @@ verdicts are confirmed in float64 or exact rational arithmetic, and an increment
 complex across a sequence of point clouds. I also formalized, in Lean 4, the soundness of the decision procedure
 (KKT certificates for acceptance, weak duality for rejection). Everything is described in the README:
 
-    <REPO URL>
+    https://github.com/gabe-rbo/dual-alpha-complexes
 
 I should say clearly that the method is entirely yours. I also ran your MAPLE reference code, unmodified, on
 the same inputs as my implementation (the setup is in the repository's benchmark/ folder). In a few near-tie

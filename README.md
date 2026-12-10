@@ -4,6 +4,13 @@ Alpha complexes **without the Delaunay triangulation**, by dual active set quadr
 (CPU / CUDA / Apple MPS), with exact verification of every verdict, an incremental ("delta") version for
 sequences of point clouds, and a Lean 4 formalization of the decision procedure.
 
+**Formally verified.** The exact engine (`lean/Synthetic`, compiled to C by Lean's own compiler) is proved in
+Lean 4 to output exactly the alpha complex (`build_exact`) and the exact incremental update (`deltaStep_spec`);
+the shortcuts it takes (top-down face inheritance, integer filters, parallel chains) are each justified by a
+theorem about the compiled code. No `sorry`, no `native_decide`, no new axioms: `#print axioms` shows only
+`propext`, `Classical.choice`, `Quot.sound`. The PyTorch implementation is checked against this verified engine
+bit for bit in the test suite and benchmarks (see the PROVED / TESTED / ASSUMED table below).
+
 > **Credit.** This is an independent reimplementation and extension of the dual active set method of
 > E. Carlsson and J. Carlsson, *Computing the alpha complex using dual active set quadratic programming*
 > ([arXiv:2310.00536](https://arxiv.org/abs/2310.00536)). **All credit for the method is theirs.** Their reference
@@ -269,7 +276,7 @@ Please cite the method:
 ```
 
 and, if this implementation was useful, this repository (see `CITATION.cff`; Gabriel Ribeiro, UFMG; ORCID: TODO;
-repository URL: TODO).
+repository: https://github.com/gabe-rbo/dual-alpha-complexes).
 
 ## License
 

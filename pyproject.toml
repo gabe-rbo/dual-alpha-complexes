@@ -8,8 +8,8 @@ version = "0.1.0"
 description = "Alpha complexes by dual active set quadratic programming: GPU PyTorch implementation, incremental deltas, and a Lean 4 verified reference"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "TODO" }
-authors = [{ name = "Gabriel Ribeiro", affiliation = "UFMG" }]
+# license: TODO (author to choose; see README)
+authors = [{ name = "Gabriel Ribeiro (UFMG)" }]
 dependencies = ["numpy>=2.0", "scipy>=1.14", "torch>=2.4"]
 
 [project.optional-dependencies]

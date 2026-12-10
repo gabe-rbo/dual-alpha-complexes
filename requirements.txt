@@ -1,0 +1,5 @@
+# Versions of the source repository (TabularTopology) the code was developed against.
+numpy==2.5.4
+scipy==1.18.1
+torch==2.14.1
+pytest==9.2.0

@@ -21,9 +21,12 @@ complex across a sequence of point clouds. I also formalized, in Lean 4, the sou
 
     <REPO URL>
 
-I should say clearly that the method is entirely yours, and that I have not compared my code with your MAPLE
-implementation. I would be glad to share inputs and run such a comparison if you would find it useful, and I
-would welcome any feedback, corrections or suggestions.
+I should say clearly that the method is entirely yours. I also ran your MAPLE reference code, unmodified, on
+the same inputs as my implementation (the setup is in the repository's benchmark/ folder). In a few near-tie
+cases, the reference implementation omits a handful of simplices that my exact decider accepts with a checked
+certificate (for instance, an edge whose squared length is 3.99999213 at r = 1). Could this be an effect of the
+active-set tolerances? I would be glad to share these inputs, and I would welcome any feedback, corrections or
+suggestions.
 
 Two small questions: is there a citation you would prefer besides the arXiv paper, and how would you like your
 reference code to be acknowledged or licensed if I mention it in the repository?

@@ -10,11 +10,9 @@
 Dear Professors Carlsson,
 
 I am a mathematics student and researcher at UFMG (Belo Horizonte, Brazil), and I would like to thank you for
-"Computing the alpha complex using dual active set quadratic programming". Computing alpha complexes without the
-Delaunay triangulation is what made it possible for me to study the topology of TabPFN v2 representations,
-where the ambient dimension is far too large for Delaunay-based tools.
+"Computing the alpha complex using dual active set quadratic programming".
 
-While doing that work I wrote a GPU (PyTorch) reimplementation of your method, with a float32 screen whose
+I wrote a GPU (PyTorch) reimplementation of your method, with a float32 screen whose
 verdicts are confirmed in float64 or exact rational arithmetic, and an incremental version that carries the
 complex across a sequence of point clouds. I also formalized, in Lean 4, the soundness of the decision procedure
 (KKT certificates for acceptance, weak duality for rejection). Everything is described in the README:

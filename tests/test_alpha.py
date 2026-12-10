@@ -7,7 +7,7 @@ Three independent authorities, none of which is this module's own solver:
     position the complexes must be IDENTICAL, simplex for simplex, in R^2 ... R^5,
     at EVERY radius between consecutive alpha values — including radii thousands
     of times the diameter, where the simplices entering are nearly flat, and on
-    points near a plane in a wider space (the shape of a TabPFN layer), where
+    points near a plane in a wider space (the shape of a low-dimensional cloud inside a wide ambient space), where
     every simplex above the plane's dimension is flat;
   * the KKT conditions, necessary and sufficient for a convex QP — every accepted
     simplex must carry a certificate;
@@ -414,7 +414,7 @@ def _exact_cech_edges(P, r, power=None):
 def test_the_cech_graph_holds_every_exact_edge_on_every_device_far_from_the_origin():
     """THE BUG THAT WAS HERE: `torch.cdist` against a relative margin, which above 25
     points is |x|^2 + |y|^2 - 2 x.y, with an error eps |x|^2 — on MPS (float32) it
-    lost ~50% of the true edges of TabPFN layer-1 clouds, ~1e3-1e7 radii from the
+    lost ~50% of the true edges of clouds of network activations, ~1e3-1e7 radii from the
     origin, and in float64 it lost edges there too (5029 of them) and at ties.
     Dyadic clouds translated by powers of two (exact, so the exact graph does not
     move), with pairs EXACTLY on the threshold, unweighted and weighted with a dead
@@ -876,7 +876,7 @@ def test_importing_never_initialises_cuda():
     import subprocess
     import sys
     import os
-    code = ("import torch; import dualalpha, dualalpha.alpha, dualalpha.carried; "
+    code = ("import torch; import dualalpha, dualalpha.alpha, dualalpha.chain; "
             "print(torch.cuda.is_initialized())")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
     assert out.stdout.strip() == "False", out.stderr[-500:]
@@ -980,7 +980,7 @@ def _weighted_cloud(seed=5, n=70, m=3):
 
 
 def test_a_build_reusing_a_smaller_one_is_a_fresh_build():
-    """`alpha_complex_dual(prior=...)` (notebook 3's power rungs, built one after the
+    """`alpha_complex_dual(prior=...)` (power rungs, built one after the
     other): with a fixed power diagram the alpha filtration does not depend on the
     radius, so the prior build's simplices and weights are taken as they are and only
     the new candidates are solved — the same simplices as a fresh build, the weights
@@ -1088,7 +1088,7 @@ def test_membership_mode_top_down_builds_the_same_complex():
     `max_dim` up to the ambient dimension. Same rows as the full build on generic clouds, beyond
     `max_dim` (R^5, max_dim 3) and on degenerate grids at a tie radius and the float just below it;
     the pass did run and skipped QPs; the delta's record is the same with either setting."""
-    from dualalpha import carried as CA
+    from dualalpha import chain as CH
     rng = np.random.default_rng(5)
     g = np.array(list(itertools.product(range(3), range(3), range(3))), float)
     cases = [(rng.normal(size=(120, 3)), 0.5, 3), (rng.normal(size=(80, 5)), 1.0, 3),
@@ -1108,7 +1108,7 @@ def test_membership_mode_top_down_builds_the_same_complex():
         td = mem.stats.get("topdown")
         if td:
             skipped += sum(td["inherited"])
-        prev = CA.empty_complex(d)
+        prev = CH.empty_complex(d)
         dw = AG.alpha_complex_delta(P, r, prev, d, max_simplices=None)
         dm = AG.alpha_complex_delta(P, r, prev, d, max_simplices=None, weights=False)
         for k in range(d + 1):

@@ -1,13 +1,12 @@
 """
 The alpha complex without the Delaunay triangulation — the canonical complex.
 
-`construct.delaunay_cech_complex` is correct and is kept as a cross-check. It is
-also the wrong shape for this project: it calls `scipy.spatial.Delaunay` on the
-whole point set and then filters, and the full Delaunay complex has on the order
-of N^ceil(m/2) simplices, so it stops at ambient dimension <~ 6. Phase 1 measured
-the classes this project cares about at n ~ 4-13 (`open_questions.md` R6) inside
-R^192, and a p-cycle at p >= 2 is exactly what a Rips complex fails to resolve at
-a realistic point budget.
+A Delaunay-based construction (`scipy.spatial.Delaunay` on the whole point set, then
+filtering) is the wrong shape for high ambient dimension: the full Delaunay complex has on
+the order of N^ceil(m/2) simplices, so it stops at ambient dimension <~ 6. The point
+clouds this code targets have a low intrinsic dimension (n ~ 4-13) inside a much wider
+ambient space (e.g. R^192), and a p-cycle at p >= 2 is exactly what a Rips complex fails
+to resolve at a realistic point budget.
 
 **Correctness, independently checked.** On points in general position this
 module's complex is identical, simplex for simplex, to CGAL's exact alpha complex
@@ -53,7 +52,7 @@ is not a direct factor, as the input is a function only of respective dot
 products." The QP sees the Gram matrix B, never the coordinates. The only step
 that touches m at all is forming B, once per vertex per dimension. That is a
 categorically different cost structure from Delaunay, and it is why this can be
-pointed at a 192-wide TabPFN layer without first certifying a reduction.
+pointed at a 192-dimensional ambient cloud without first certifying a reduction.
 
 **Why a GPU.** The paper's own reference implementation is sequential MAPLE, and
 they say so: "the main loop of Algorithm 1 can be done in full parallel, we have
@@ -138,13 +137,12 @@ matrix buys nothing.
 
 Then MPS: it has no float64 — Metal has no `double` at all (Metal Shading Language
 spec, section 2.1), so on Apple GPUs this is permanent, not a torch version gap.
-Torch before 2.14 also had no MPS `aten::_linalg_eigh` (found the hard way, on
-Gabriel's machine); 2.14 has a float32 one. So `alpha_complex_dual` splits the
+Torch before 2.14 also had no MPS `aten::_linalg_eigh` (found the hard way); 2.14 has a float32 one. So `alpha_complex_dual` splits the
 work: the Cech graph (a matmul and a band of direct differences, genuinely
 parallel, its tests rigorous bounds in any precision) runs on MPS, and the QP runs
 on the CPU in float64. `qp_device="mps"` puts the float32 screen on the GPU and
 returns the identical complex, but slower — see the policy in `alpha_complex_dual`.
-The screen is worth 10-30% of the candidates of a TabPFN class cloud in R^192 (it
+The screen is worth 10-30% of the candidates of a cloud with a low intrinsic dimension in R^192 (it
 follows the intrinsic dimension and `max_dim`, not the ambient one: 55-65% in R^3,
 8% in R^5 uncapped), and everything it cannot reject goes to the CPU regardless.
 CUDA has float64 and keeps both halves. `_eigh` still guards the call, so an
@@ -187,8 +185,8 @@ __all__ = ["alpha_complex_dual", "AlphaResult", "resolve_device", "kkt_report",
 # --------------------------------------------------------------- device
 
 def resolve_device(device: "str | torch.device | None" = None) -> torch.device:
-    """CUDA -> Apple Silicon MPS -> CPU. (The complex does not depend on TabPFN, so
-    this does not import the TabPFN handle.)"""
+    """CUDA -> Apple Silicon MPS -> CPU. (The complex does not depend on any model, so
+    nothing else is imported.)"""
     if device is not None:
         return torch.device(device)
     if torch.cuda.is_available():
@@ -304,11 +302,11 @@ def _cech_graph(P: np.ndarray, a1: float, power: np.ndarray, device: torch.devic
     THE BUG THAT WAS HERE (fixed 27 Oct 2026). The old graph was `torch.cdist`
     against the threshold widened by 1e-5 (float32) or 1e-12 (float64). Above 25
     rows cdist uses |x|^2 + |y|^2 - 2 x.y, whose error is eps |x|^2, not eps d^2,
-    and TabPFN activations sit 1e3-1e7 radii from the origin. Swept over every
-    class cloud in `metric_adjusted/` against an exact oracle: on MPS (float32) the
-    graph lost 49.8% of the true edges at layer 1 and thousands at layers 3-4, and
+    and clouds of neural-network activations can sit 1e3-1e7 radii from the origin. Swept over a
+    set of such clouds against an exact oracle: on MPS (float32) the
+    graph lost 49.8% of the true edges on the worst cloud and thousands on others, and
     the complexes came out with wrong Betti numbers; in float64 it lost 5029 edges
-    on the layer-1 clouds ~1e7 radii out (some 3% inside the threshold), and edges
+    on the clouds ~1e7 radii out (some 3% inside the threshold), and edges
     at ties. So every test here is a rigorous bound pushed toward inclusion, not a
     tolerance (u = unit roundoff, gamma_k = k u / (1 - k u)):
 
@@ -332,11 +330,11 @@ def _cech_graph(P: np.ndarray, a1: float, power: np.ndarray, device: torch.devic
     mode — it ignores `torch.set_float32_matmul_precision`, measured bit-identical.
 
     Extras lie within e_i + e_j (about u |x - c| in float32) plus ~2 gamma of the
-    threshold: on TabPFN clouds 1.25e-5 relative at worst. They are harmless — the
+    threshold: on such clouds 1.25e-5 relative at worst. They are harmless — the
     constraint of a point whose ball misses U_x is slack throughout U_x — and cost
     only QP time; on a float32 cloud spread over 1e9 radii they would be many.
 
-    Where the cloud is wide against the radius (TabPFN layer 1) the Gram form
+    Where the cloud is wide against the radius (a cloud far from the origin) the Gram form
     rules little out and the band is most pairs; elsewhere it is a matmul and a
     thin band. Buffers hold about `budget` elements (at least one row of N).
     With `csr=True` the same graph comes back as (indptr, indices), int64, each
@@ -435,7 +433,7 @@ def _cech_graph(P: np.ndarray, a1: float, power: np.ndarray, device: torch.devic
 #: Where the last batched build / delta of this process is: {"builder": "dual" | "delta", "dimension": k,
 #: "accepted": simplices accepted below k, "candidates": k-candidates (or None while they are enumerated),
 #: "points": N}. Set before each dimension's work, so that a caller whose build died (out of memory: there
-#: is no simplex cap in the synthetic pipeline) can say how far it got. Read-only for callers.
+#: is no simplex cap by default) can say how far it got. Read-only for callers.
 LAST_PROGRESS: dict = {}
 
 
@@ -1350,7 +1348,7 @@ def _alpha_complex_dual_reference(points: np.ndarray, radius: float,
     generator, grouped by smallest vertex, one `_decide` (equality phase, active
     set, float64 authority, exact solver — the Fraction one) per vertex packet,
     results in per-simplex dicts. The reference the batched pipeline is checked
-    against (`tests/test_alpha.py`, docs/findings/alpha_dual_gpu_2026-11-19)."""
+    against (`tests/test_alpha.py`)."""
     if not build_complex and not return_detail:
         raise ValueError("build_complex=False requires return_detail=True")
     if batch < 1:
@@ -1669,7 +1667,7 @@ def _test_dimension(cands, P, pw_np, adj, a1, k, m_dim, dev, dt, w_max,
         # float64 solve on float32 inputs would still be a float32 answer). Forming
         # the working copy from a float32 cast of the cloud instead, as the first
         # version did, gave every entry the cast error of coordinates |x| from the
-        # origin — eps |x| |D|, not eps |D|^2, ~1e-3 relative on TabPFN layer 1 —
+        # origin — eps |x| |D|, not eps |D|^2, ~1e-3 relative on clouds far from the origin —
         # which the float32 screen's error term does not see; a rounding of B and U
         # it does. Their own float64 formation error is below that term too: for B,
         # gamma_{m+2} (sum |lambda_i| |D_i|)^2 <= n gamma_{m+2} |lambda|^T|B||lambda|,
@@ -2005,8 +2003,8 @@ def _decide(B, U, Jpos, c1, w_max, max_iter, tol, recheck_rel, Bx, Ux, stats,
 # summation order), i.e. differences of a few ulps, seven orders below the margins:
 # a verdict either clears its margin in both or is sent to the exact solver, whose
 # answer is the answer. So the simplices are identical and the weights agree to
-# float64 rounding; `tests/test_alpha.py` and docs/findings/alpha_dual_gpu_2026-11-19
-# check it against the reference on generic, weighted, flat and degenerate input.
+# float64 rounding; `tests/test_alpha.py`
+# checks it against the reference on generic, weighted, flat and degenerate input.
 #
 # CUDA stays lazy: nothing here runs at import; the device is resolved per call.
 
@@ -2023,7 +2021,7 @@ def _sync(dev: torch.device):
 def _default_mem_budget(dev: torch.device) -> int:
     """Chunk budget of the batched pipeline. The peak is about twice the budget (16 GiB
     at the 8.75 GiB default on a 70 GiB H200 slice, 19 Nov 2026). Processes that share
-    one GPU (notebook 3's forked workers) divide it: `DUALALPHA_GPU_SHARE` = their number.
+    one GPU (forked workers) divide it: `DUALALPHA_GPU_SHARE` = their number.
 
     The default follows the device (min(16 GiB, total / 8): 8.75 GiB on the 70 GiB slice, 16 GiB on a
     full H200). The chunking changes no simplex, only the last bits of the weights (see "GPU memory"
@@ -2041,7 +2039,7 @@ def _default_mem_budget(dev: torch.device) -> int:
 
 # ------------------------------------------------- GPU memory: bounds, release, OOM retry
 #
-# Why a worker's GPU use far exceeded its chunk budget (Flautim, 24 Nov 2026: 9-20 GB per
+# Why a worker's GPU use far exceeded its chunk budget (a GPU cluster, 24 Nov 2026: 9-20 GB per
 # worker against ~2.2 GiB of budget): (1) the budget bounds only the chunk loop of
 # `_solve_dimension`; a dimension's candidate rows (`cand`, plus `torch.cat` of its parts),
 # their neighbour positions (`q`, `pos`, the gathered keys, `Jall`) and the accepted rows
@@ -2059,7 +2057,7 @@ def _default_mem_budget(dev: torch.device) -> int:
 # a build peaks at 2.2-4.3x its chunk budget, and a worker that keeps its cache holds
 # its peak (9.5 GiB at the 2.18 GiB budget) between builds.
 #
-# The bound: `cap_process_memory(fraction)` (notebook 3's workers: about 0.92 / workers)
+# The bound: `cap_process_memory(fraction)` (forked workers: about 0.92 / workers)
 # makes the allocator itself refuse past the cap, so a worker only ever fails on its own
 # use, after releasing its own cache; the chunk budget is cut to the headroom left under
 # the cap when `DUALALPHA_LIVE_BUDGET=1` (`_live_budget`: it accounts the unbudgeted
@@ -2124,7 +2122,7 @@ def _live_budget(budget: int, dev: torch.device) -> int:
     already allocated — a dimension's candidates, positions, accepted rows — included):
     a quarter of 80 % of the headroom, since a build peaks at 2.2-4.3x its chunk budget
     (measured on the H200 slice, 25 Nov 2026: 4.9-9.4 GiB allocated at the 2.18 GiB
-    budget of four workers, on 0.27-1.7 M simplex rungs of naitzat_d1 states; the working-
+    budget of four workers, on 0.27-1.7 M simplex rungs of the largest test clouds; the working-
     set solves and `_rows_times`' 1 GiB gather blocks are not in the chunk plan).
 
     Off unless `DUALALPHA_LIVE_BUDGET=1`: the chunking changes no simplex but does change
@@ -3107,7 +3105,7 @@ def _solve_dimension_link(cand: torch.Tensor, k: int, ctx: dict, stats: dict, T:
     of sigma containing x that is KNOWN to be accepted (the top-down pass,
     `_top_down_known`, uses the accepted triangles, p = 3). The argument above holds for
     any accepted face of sigma containing x (sigma's face is F_tau cut by more
-    equalities): Lean `Synthetic.qp_lift` (`qp_restrict_link`, the link of a member face)."""
+    equalities): Lean `DualAlpha.qp_lift` (`qp_restrict_link`, the link of a member face)."""
     t0 = time.perf_counter()
     m = ctx["m"]
     c_np = cand.cpu().numpy()
@@ -3353,15 +3351,15 @@ def _solve_grouped(cand: torch.Tensor, c_np: np.ndarray, k: int, ctx: dict, stat
 #
 # `alpha_complex_dual(weights=False)` / `alpha_complex_delta(weights=False)` return the complex only
 # (the rows; every weight NaN). That is what the engine's Python reference needs (`dualalpha.verified.
-# engine.alpha_complex`, `carried_alpha.delta_step`: rows and the delta record, never weights), and it
+# engine.alpha_complex`, `chain.delta_step`: rows and the delta record, never weights), and it
 # frees the builder to skip QPs whose verdict is already implied — as the Lean engine does
-# (`lean/Synthetic`, "Work the proofs let the program skip"). Each shortcut below changes WHICH QPs are
+# (`lean/DualAlpha`, "Work the proofs let the program skip"). Each shortcut below changes WHICH QPs are
 # solved and against WHICH constraint set, never how a verdict is certified: every QP still goes
 # through `_decide_rows` (float64 with margins, exact rational fallback). The output must equal the
-# engine's and the weights=True build's (tests/test_alpha.py, tests/test_engine.py; findings
-# `docs/findings/python_from_lean_geometry_2026-12-10.md`). Unweighted input only (power=None: the Lean
+# engine's and the weights=True build's (tests/test_alpha.py, tests/test_engine.py;
+# the measurements in the repository history). Unweighted input only (power=None: the Lean
 # engine's setting), link mode only (`ctx["link"]`). Switch for measurements: DUALALPHA_TOPDOWN=0.
-# Tried and dropped (findings): restricting each edge's QP to the common 2r ball of its two vertices
+# Tried and dropped: restricting each edge's QP to the common 2r ball of its two vertices
 # (`qp_lift`; exact, half the constraints) made no QP faster here and cost a Gram block per edge.
 _TOP_DOWN = os.environ.get("DUALALPHA_TOPDOWN", "1") not in ("0", "")
 
@@ -3375,7 +3373,7 @@ def _facets(rows: np.ndarray) -> np.ndarray:
 
 def _top_down_known(ctx: dict, A2: np.ndarray, n_edges: int, max_dim: int, stats: dict,
                     T: dict) -> Dict[int, Tuple[np.ndarray, np.ndarray]]:
-    """THE TOP-DOWN PASS WITH LOOK-AHEAD (Lean `Synthetic.topDown`; `topDown_sound`, `pseudo_ok_from`,
+    """THE TOP-DOWN PASS WITH LOOK-AHEAD (Lean `DualAlpha.topDown`; `topDown_sound`, `pseudo_ok_from`,
     `clique_sound`, `decideKnown_sound`). Returns known verdicts {d: (accepted rows, rejected rows)},
     both lexicographic, for d = 3 .. the top level reached; the builder then looks every candidate
     of dimension >= 3 up here and solves a QP only for the ones not known.
@@ -3387,7 +3385,7 @@ def _top_down_known(ctx: dict, A2: np.ndarray, n_edges: int, max_dim: int, stats
     level above 64 (|edges| + N) rows, is dropped with everything above it.
 
     Top-down. From the top level down: a row of G_d that is a facet of an accepted row of G_{d+1}
-    is ACCEPTED WITH NO QP (an alpha complex is closed under faces: `Carried.alphaMem_face`, used by
+    is ACCEPTED WITH NO QP (an alpha complex is closed under faces: `DualAlpha.Spec.alphaMem_face`, used by
     `topDown_sound`); every other row is decided by its QP. Every decided row of G_d is a clique of
     alpha edges whose triangles are in A2, so its QP is solved against the link of its first
     triangle (`_solve_dimension_link(prefix=3)`, exact by `qp_lift` / `qp_restrict_link`).
@@ -3505,7 +3503,7 @@ class _EarlyRefusal:
     candidate slice where the running count does, so exactly when c >= 1 and
     c + n > B (c = 0 ends the build instead). Before this, every QP of dimension k was
     solved first, then the refusal came; for the dense classes of dimension 3 the
-    QPs of the dimension below the refused one were hours of the 26 Nov 2026 run.
+    QPs of the dimension below the refused one were hours of a 26 Nov 2026 run.
 
     Why deciding it early is exact. Let A' be the k-simplices accepted so far (the
     prior build's, `known`, are accepted from the start) and n_0 the simplices of
@@ -3972,7 +3970,7 @@ def isin_rows(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     duplicates allowed on either side: b's rows as sorted mixed-radix int64 keys (`_RowKeys`;
     injective, no hashing) and a binary search per row of a, or, when the keys would overflow
     int64, a lexicographic merge (`_isin_rows_merge`). Both give the same mask
-    (tests/test_carried_alpha.py::test_isin_rows_keys_equal_the_merge)."""
+    (tests/test_chain.py::test_isin_rows_keys_equal_the_merge)."""
     a = np.asarray(a, dtype=np.int64)
     b = np.asarray(b, dtype=np.int64)
     if a.ndim != 2:
@@ -4013,7 +4011,7 @@ def lazy_cofaces(faces: np.ndarray, edges: np.ndarray, N: int, rows_per_chunk: i
     """The k-simplices ALL of whose (k-1)-faces lie in `faces` ((M, k) rows, k >= 2), as
     sorted rows in lexicographic order: the lazy candidate set (Lazy_{k-1})_k of Carlsson &
     Carlsson, Def. 2. An independent implementation of `_candidates_batched` (used by
-    `alpha_complex_delta` and checked against the builder in tests/test_carried_alpha.py).
+    `alpha_complex_delta` and checked against the builder in tests/test_chain.py).
 
     Each sigma = tau + (v,) is generated once, from tau = sigma minus its largest vertex: v
     runs over the common neighbours (in the 1-skeleton `edges`) of tau's vertices larger
@@ -4123,7 +4121,7 @@ def alpha_complex_delta(points: np.ndarray, radius: float, previous: Dict[int, n
     QPs as the from-scratch builder, so the same verdicts bit for bit. "2r" decides the
     same membership with larger QPs; the tests run both against the builder.
 
-    `weights=False` (membership only, what `carried_alpha.delta_step` asks for): every weight NaN, and
+    `weights=False` (membership only, what `chain.delta_step` asks for): every weight NaN, and
     with `neighbours="alpha"` and no `max_simplices` the dimensions >= 3 take their verdicts from the
     top-down pass (`_top_down_known`, Lean `topDown_sound`) — the same complex and the same record
     (the candidates, hence the four counts, are enumerated exactly as before; only which QPs run
@@ -4140,7 +4138,7 @@ def alpha_complex_delta(points: np.ndarray, radius: float, previous: Dict[int, n
     for k >= 2 a facet was deleted; for k = 1 (edges) the two endpoints are farther than 2r
     apart (vertices are never deleted). `deleted_by_face` is the same dictionary under its old
     name (kept for compatibility; for edges it is NOT a face deletion). No simplex cap by
-    default (`max_simplices=None`; the synthetic pipeline never passes one since 9 Dec 2026);
+    default (`max_simplices=None`; none is applied since 9 Dec 2026);
     an integer opts in and raises AlphaBudgetExceeded when the candidates of a dimension plus
     the simplices accepted below it exceed it (the builder's rule). `LAST_PROGRESS` records
     the dimension and counts reached (for a clear report when a build runs out of memory)."""
@@ -4163,7 +4161,7 @@ def _delta_build(points: np.ndarray, radius: float, max_dim: int, *, neighbours:
     (k = 1: the Cech pairs of alive vertices; k >= 2: `lazy_cofaces` of the new (k-1)-skeleton). It
     reads nothing of `previous` (Lean `deltaStep_eq`: the step is `deltaStepOf C d (build C d) prev`), so
     the builds of a chain's states may run concurrently (`chainPar_eq`;
-    `carried_alpha.delta_chain`) and be recorded in order afterwards (`_delta_record`).
+    `chain.delta_chain`) and be recorded in order afterwards (`_delta_record`).
     Returns dict(arrays, cand, stats, T)."""
     if neighbours not in ("alpha", "2r"):
         raise ValueError(f"neighbours must be 'alpha' or '2r'; got {neighbours!r}")

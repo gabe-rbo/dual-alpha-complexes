@@ -1,5 +1,5 @@
 """
-The alpha complex carried by deltas (`dualalpha.carried`, `dualalpha.alpha.alpha_complex_delta`), against
+The alpha complex followed by deltas (`dualalpha.chain`, `dualalpha.alpha.alpha_complex_delta`), against
 answers known before the code runs:
 
   * the delta's independent candidate enumeration (`lazy_cofaces`) is the builder's lazy set, and its
@@ -20,12 +20,12 @@ import torch
 
 import _util  # noqa: F401
 from dualalpha import alpha as AL
-from dualalpha import carried as CA
+from dualalpha import chain as CH
 
 def scratch(P, r, d):
     res = AL.alpha_complex_dual(np.asarray(P, float), r, max_dim=d, return_detail=True,
                                 witnesses=False, device="cpu")
-    return CA._arrays_of(res.arrays, d)
+    return CH._arrays_of(res.arrays, d)
 
 
 def noisy_circle(n, rng, noise=0.01):
@@ -60,16 +60,16 @@ def maps_plane():
 
 
 def assert_equals_rebuilds(st, Y, r, d, prev=None):
-    """the checks the pipeline ran on every verified state until 9 Dec 2026, kept as unit tests of the
+    """the checks that were run on every verified step until 9 Dec 2026, kept as unit tests of the
     float path: A_l equals the from-scratch builder's complex and the plain-2r rebuild; and, when the
     Lean executable is built, the verified delta (complex AND record)"""
     ref = AL.alpha_complex_dual(np.asarray(Y, float), r, max_dim=d, return_detail=True, witnesses=False, device="cpu")
-    ref2 = AL.alpha_complex_delta(np.asarray(Y, float), r, CA.empty_complex(d), d, neighbours="2r", device="cpu")
-    for B in (CA._arrays_of(ref.arrays, d), CA._arrays_of(ref2["arrays"], d)):
+    ref2 = AL.alpha_complex_delta(np.asarray(Y, float), r, CH.empty_complex(d), d, neighbours="2r", device="cpu")
+    for B in (CH._arrays_of(ref.arrays, d), CH._arrays_of(ref2["arrays"], d)):
         assert all(np.array_equal(st["A"][k], B[k]) for k in range(d + 1))
     from dualalpha.verified import available, verified_delta
     if available() and prev is not None:
-        CA.compare_verified(st, verified_delta(prev, np.asarray(Y, float), r, d), d, "test")
+        CH.compare_verified(st, verified_delta(prev, np.asarray(Y, float), r, d), d, "test")
 
 
 def run_chain(P0, r0, maps, d, rs, neighbours):
@@ -77,7 +77,7 @@ def run_chain(P0, r0, maps, d, rs, neighbours):
     n_del = n_ins = 0
     for (name, f), r in zip(maps, rs):
         Y = f(P0)
-        st = CA.delta_step(prev, Y, r, d, device="cpu", neighbours=neighbours)
+        st = CH.delta_step(prev, Y, r, d, device="cpu", neighbours=neighbours)
         assert_equals_rebuilds(st, Y, r, d, prev)
         dd = st["d"]
         # the event lists add up: kept + deleted = previous, kept + inserted = new
@@ -308,9 +308,9 @@ def test_delta_chain_concurrent_builds_equal_the_sequential_chain():
     P0, _ = noisy_circle(140, rng)
     states = [(f(P0), r) for (_, f), r in zip(maps_plane(), [0.2, 0.08, 0.1, 0.12])]
     A0 = scratch(P0, 0.12, 3)
-    seq = CA.delta_chain(A0, states, 3, device="cpu", workers=1)
+    seq = CH.delta_chain(A0, states, 3, device="cpu", workers=1)
     for w in (2, 3):
-        par = CA.delta_chain(A0, states, 3, device="cpu", workers=w)
+        par = CH.delta_chain(A0, states, 3, device="cpu", workers=w)
         assert len(par) == len(seq)
         for a, b in zip(seq, par):
             for k in range(4):

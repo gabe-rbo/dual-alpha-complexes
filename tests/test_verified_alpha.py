@@ -1,5 +1,5 @@
 """
-The verified alpha module (`dualalpha.verified`, Lean 4 code in `lean/Synthetic/`, proved correct
+The verified alpha module (`dualalpha.verified`, Lean 4 code in `lean/DualAlpha/`, proved correct
 and compiled to C): the binding, the exact input conversion, and agreement with the float pipeline.
 
 * `dyadic_config` is exact: every coordinate and r^2 are recovered bit for bit.

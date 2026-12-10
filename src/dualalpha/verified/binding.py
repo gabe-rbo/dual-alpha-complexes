@@ -1,14 +1,14 @@
 """Subprocess binding to the Lean-compiled `verified_alpha` executable.
 
 The executable reads an ASCII file of integers and writes a little-endian int64 file (formats in
-`lean/Synthetic/Main.lean`). Exact conversion of the input:
+`lean/DualAlpha/Main.lean`). Exact conversion of the input:
 
 * every finite float64 is m * 2**e with |m| < 2**53; with E the smallest exponent over all
   nonzero coordinates, every coordinate is an integer c = p / 2**E (`dyadic_config`);
 * the radius likewise: r = rm * 2**re, so (r / 2**E)**2 = r2n / r2d with r2d a power of 4.
 
 The alpha complex is invariant under the similarity p -> p / 2**E, r -> r / 2**E (proved in Lean:
-`Synthetic.alphaMem_smul`), so the result is the complex of the float64 input, with r**2 the exact
+`DualAlpha.alphaMem_smul`), so the result is the complex of the float64 input, with r**2 the exact
 square of the float r (the same convention as `dualalpha.alpha.exact_decide`).
 """
 from __future__ import annotations
@@ -143,7 +143,7 @@ def _run(points, radius, max_dim: int, prev: Optional[Dict[int, np.ndarray]]):
         out["inserted"][k] = take_rows(k)
         for key in ("deleted_without_qp", "deleted_by_qp", "kept_tests", "insert_tests"):
             out[key][k] = int(buf[pos]); pos += 1
-    # Vertices are never QP-tested. The Lean record follows `Carried.record` with the specification's
+    # Vertices are never QP-tested. The Lean record follows `DualAlpha.Spec.record` with the specification's
     # vertex candidates (all N singletons), so it counts them as "tests"; report 0 like
     # `alpha_complex_delta` does (its kept_tests[0] = insert_tests[0] = 0).
     out["vertex_candidates_in_prev"] = out["kept_tests"][0]

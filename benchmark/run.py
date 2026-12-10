@@ -29,7 +29,7 @@ REPO = HERE.parent
 WORK = HERE / "work"
 RES = HERE / "results"
 MAPLE = os.environ.get("MAPLE", "/Applications/Maple 2026/maple")
-ORIG = os.environ.get("DA_DIR", str(Path.home() / "Repositórios/TabularTopology/related-work/DualAlpha"))
+ORIG = os.environ.get("DA_DIR", str(Path.home() / "DualAlpha"))
 PATHS = ["maple", "python-cpu", "python-mps", "lean"]
 
 

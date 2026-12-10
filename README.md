@@ -4,7 +4,7 @@ Alpha complexes **without the Delaunay triangulation**, by dual active set quadr
 (CPU / CUDA / Apple MPS), with exact verification of every verdict, an incremental ("delta") version for
 sequences of point clouds, and a Lean 4 formalization of the decision procedure.
 
-**Formally verified.** The exact engine (`lean/Synthetic`, compiled to C by Lean's own compiler) is proved in
+**Formally verified.** The exact engine (`lean/DualAlpha`, compiled to C by Lean's own compiler) is proved in
 Lean 4 to output exactly the alpha complex (`build_exact`) and the exact incremental update (`deltaStep_spec`);
 the shortcuts it takes (top-down face inheritance, integer filters, parallel chains) are each justified by a
 theorem about the compiled code. No `sorry`, no `native_decide`, no new axioms: `#print axioms` shows only
@@ -17,8 +17,7 @@ bit for bit in the test suite and benchmarks (see the PROVED / TESTED / ASSUMED 
 > implementation is a set of MAPLE worksheets (see the paper); ours shares no code with it. Please cite their paper
 > (BibTeX below) whenever you use this software.
 
-Developed as part of the *TabularTopology* project (topology of TabPFN v2 representations) by Gabriel Ribeiro,
-Universidade Federal de Minas Gerais (UFMG), Belo Horizonte, Brazil.
+Developed by Gabriel Ribeiro, Universidade Federal de Minas Gerais (UFMG), Belo Horizonte, Brazil.
 
 ## Contents
 
@@ -84,15 +83,15 @@ Every verdict of the engine is backed by a certificate that can be checked indep
 
 ### Lean theorems
 
-Statement of the specification: `Carried.alphaMem` (membership), `Carried.level` / `cand` / `record`
-(the layers and the delta record). Theorems (full table and discussion in [`lean/Synthetic/README.md`](lean/Synthetic/README.md)):
+Statement of the specification: `DualAlpha.Spec.alphaMem` (membership), `DualAlpha.Spec.level` / `cand` / `record`
+(the levels, the candidates and the delta record). Theorems (full table and discussion in [`lean/DualAlpha/README.md`](lean/DualAlpha/README.md)):
 
 | theorem | meaning |
 |---|---|
 | `build_exact` | level `k` of the engine's output is exactly `{σ : \|σ\| = k+1, alphaMem σ}` |
 | `build_sorted` | every level is strictly lexicographic with increasing rows |
-| `deltaStep_spec`, `record_spec` | the compiled delta record (deleted / kept / inserted, four counts) equals `Carried.record` |
-| `chainPar_eq` | building a window of states concurrently and recording in order is the sequential chain |
+| `deltaStep_spec`, `record_spec` | the compiled delta record (deleted / kept / inserted, four counts) equals `DualAlpha.Spec.record` |
+| `chainPar_eq` | building a window of steps concurrently and recording in order is the sequential chain |
 | `topDown_sound` (`pseudo_ok_from`) | the top-down inheritance pass is exact, whatever float filter chooses its levels |
 | `decideAccH_sound`, `decideFastH_sound` | every verdict of the decider is alpha membership, for any untrusted hint |
 | `checkAcceptW_sound`, `checkRejectF_sound`, `checkReject_sound` | the acceptance / rejection certificate checks are sound |
@@ -154,21 +153,21 @@ automatically (CUDA, else MPS, else CPU); pass `device="cpu"` to force it.
 | `dualalpha.alpha_complex(points, radius, max_dim, engine_=None, device=None)` | the complex as `{k: rows}`; `engine_` is `"python"` (default) or `"lean"` (the verified reference; env `DUALALPHA_ENGINE`) |
 | `dualalpha.alpha.alpha_complex_dual(points, radius, max_dim=None, power=None, device=None, return_detail=False, weights=True, ...)` | the full builder: weighted balls (`power`), returns a `SimplicialComplex` or an `AlphaResult` with per-simplex filtration weights, KKT witnesses and statistics |
 | `dualalpha.alpha.alpha_complex_delta(points, radius, previous, max_dim, neighbours="alpha", ...)` | the complex as a delta from `previous`: arrays plus `deleted` / `kept` / `inserted` rows and test counts |
-| `dualalpha.delta_step(prev, Y, r, max_dim)`, `dualalpha.delta_chain(A0, [(Y_1, r_1), ...], max_dim, workers=None)` | a step / a chain `A_0 → A_1 → …` of the carried complex (`workers > 1` builds states concurrently) |
-| `dualalpha.alpha_chain(A0, states, max_dim, engine_=None)` | the same chain with either engine |
+| `dualalpha.delta_step(prev, Y, r, max_dim)`, `dualalpha.delta_chain(A0, [(Y_1, r_1), ...], max_dim, workers=None)` | a step / a chain `A_0 → A_1 → …` of the alpha complex along a sequence of point clouds (`workers > 1` builds steps concurrently) |
+| `dualalpha.alpha_chain(A0, clouds, max_dim, engine_=None)` | the same chain with either engine |
 | `dualalpha.alpha.exact_decide(points, power, x, neighbours, J, radius)` | exact rational decision for one simplex, with certificate |
 | `dualalpha.alpha.kkt_report`, `primal_is_feasible` | independent checks of an acceptance certificate |
 | `dualalpha.verified.verified_alpha`, `verified_delta`, `dyadic_config` | direct binding to the Lean executable and the exact dyadic conversion |
 | `dualalpha.simplicial.SimplicialComplex` | closure-checked complex, boundary matrices, links, skeleta, Rips complexes |
 
 Environment knobs: `DUALALPHA_MEM_BUDGET_GIB`, `DUALALPHA_GPU_SHARE`, `DUALALPHA_TOPDOWN`, `DUALALPHA_PRUNE`,
-`DUALALPHA_ENGINE`, `DUALALPHA_BIN` (path to `verified_alpha`), `DUALALPHA_WORKERS` (concurrent states in `delta_chain`).
+`DUALALPHA_ENGINE`, `DUALALPHA_BIN` (path to `verified_alpha`), `DUALALPHA_WORKERS` (concurrent builds in `delta_chain`).
 Memory is budgeted per device (`mem_budget=`); on a CUDA out-of-memory error the build is retried with half the budget.
 
 ## Lean
 
-`lean/` contains the specification (`Carried`, Mathlib) and the engine with its proofs (`Synthetic`: `Exec/` uses
-Lean core only; `Proofs/` uses Mathlib and `Carried`). Pinned: Lean `v4.36.0`, Mathlib rev
+`lean/` contains the specification (`DualAlpha.Spec`, Mathlib) and the engine with its proofs (`DualAlpha`: `Exec/` uses
+Lean core only; `Proofs/` uses Mathlib and `DualAlpha.Spec`). Pinned: Lean `v4.36.0`, Mathlib rev
 `65df78ff81d1b61418f75fb685859409b5a85754` (`lean/lakefile.toml`, `lean/lake-manifest.json`).
 
 ```bash
@@ -178,10 +177,10 @@ lake build verified_alpha          # the executable only (Lean core; ~1-2 min)  
 lake exe cache get && lake build   # specification + proofs (Mathlib's compiled cache is ~5 GB)
 ```
 
-Axiom audit: `lean/Synthetic/Proofs/Axioms.lean` contains `#print axioms` for every theorem above; building it
-prints them. 
+Axiom audit: `lean/DualAlpha/Proofs/Axioms.lean` contains `#print axioms` for every theorem above; building it
+prints them (`cd lean && lake build DualAlpha.Proofs.Axioms`). 
 
-Verified in this repository (10 Dec 2026, Lean v4.36.0, Mathlib `65df78f`): `lake build Carried Synthetic verified_alpha`
+Verified in this repository (10 Dec 2026, Lean v4.36.0, Mathlib `65df78f`): `lake build DualAlpha verified_alpha`
 completes successfully (18347 jobs, no `sorry`), and the audit prints, for every theorem listed in
 `Proofs/Axioms.lean`, the axioms `[propext, Classical.choice, Quot.sound]` (`filterB_eq` uses only `propext`).
 
@@ -204,7 +203,7 @@ and chains. Tests that need CUDA/MPS or the Lean binary skip when those are abse
 ## Benchmarks
 
 `benchmarks/bench.py` generates spheres, a torus, a Veronese projective plane and a high-ambient sphere in code
-(no external data), times Python CPU / GPU (if available) / Lean on `A_0` plus a 3-state chain, and asserts that
+(no external data), times Python CPU / GPU (if available) / Lean on `A_0` plus a 3-step chain, and asserts that
 all paths return identical complexes and delta records.
 
 ```bash
@@ -213,7 +212,7 @@ python benchmarks/bench.py               # larger clouds
 ```
 
 Result of one run of `python benchmarks/bench.py` (10 Dec 2026; 2 vCPU x86_64 Linux VM, torch 2.11.0 CPU, no GPU;
-`A_0` plus a 3-state chain, radius 1.8 x median nearest-neighbour distance, `max_dim = 3`, N = 400; one
+`A_0` plus a 3-step chain, radius 1.8 x median nearest-neighbour distance, `max_dim = 3`, N = 400; one
 measurement each, so treat differences of tens of percent as noise; `python-cpu` includes first-call warm-up).
 Output identical across both paths in every row (simplices and delta records):
 
@@ -228,9 +227,9 @@ Output identical across both paths in every row (simplices and delta records):
 These clouds are small; on them the Lean executable is as fast as or faster than the Python path on CPU. No GPU
 was available for this run, so the CUDA/MPS column is empty.
 
-Earlier measurements from the origin repository (Apple M1 CPU/MPS, a partial Colab L4 run, the Lean engine) are
+Earlier measurements from development (Apple M1 CPU/MPS, a partial Colab L4 run, the Lean engine) are
 tabulated, with their hardware and caveats, in [`docs/benchmarks_context.md`](docs/benchmarks_context.md). On the M1, the
-integrated GPU did not help; CUDA on large items was **not measured**.
+integrated GPU did not help; CUDA on large inputs was **not measured**.
 
 ### Comparison with the original MAPLE implementation
 
@@ -286,6 +285,5 @@ license file, and this repository does not include it. Until a license is added,
 
 ## Origin
 
-Extracted from the TabularTopology research repository (topology of TabPFN v2 representations, Gabriel Ribeiro,
-UFMG). TabPFN-specific code was removed; modules keep their original long docstrings, some of which mention that
-use case.
+Extracted from the *TabularTopology* research repository (topology of neural-network representations, Gabriel Ribeiro,
+UFMG), where it was written; model-specific code was removed and the names were made generic.

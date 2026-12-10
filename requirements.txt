@@ -1,4 +1,4 @@
-# Versions of the source repository (TabularTopology) the code was developed against.
+# Versions the code was developed and tested against.
 numpy==2.5.4
 scipy==1.18.1
 torch==2.14.1

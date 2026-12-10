@@ -1,13 +1,13 @@
-# Benchmark context (measured in the origin repository; NOT reproduced by `benchmarks/bench.py`)
+# Benchmark context (measured during development; NOT reproduced by `benchmarks/bench.py`)
 
 **What was compared.** Only our own paths against each other: the Lean engine (Lean 4 compiled to C, CPU),
 this package's Python path on CPU, on Apple MPS and (partly) on CUDA. **We have not benchmarked against the
 original MAPLE implementation of Carlsson & Carlsson, and nothing here says anything about it.** That comparison
 is future work.
 
-Inputs were point clouds from the TabularTopology project (sampled manifolds pushed through TabPFN v2 layers:
-Klein bottle, projective plane, S^3/Q8 quotients, ...) and synthetic smooth maps of them; the timing is
-A_0 from scratch plus a chain of K = 3 further states. Original (Portuguese) report: `provenance/gpu_cpu_bench_2026-12-10.pt.md`.
+Inputs were point clouds sampled from manifolds (Klein bottle, projective plane, S^3/Q8 quotients, ...) pushed
+through high-dimensional maps (neural-network activations), and smooth maps of them; the timing is
+A_0 from scratch plus a chain of K = 3 further steps. Original (Portuguese) report: `provenance/gpu_cpu_bench_2026-12-10.pt.md`.
 
 ## Apple M1, 8 GB RAM (10 Dec 2026; seconds, total; one measurement after one warm-up; Lean window = 2)
 
@@ -37,7 +37,7 @@ the tie differently; the complex is the same).
 ## Lean engine, 2 shared vCPUs (10 Dec 2026), A_0 from scratch, Lean / Python float (seconds)
 
 projective plane class 0: 3.27 / 4.25; S^3/Q8 class 0: 4.79 / 5.49; S^3 class 1: 0.46 / 0.76; tiny items:
-0.026 / 0.018. Three-state chains: projective plane class 1: 9.8 / 12.3; S^3 class 1: 3.4 / 5.8.
-(These are from `lean/Synthetic/README.md`, the origin repository's findings, section 11.)
+0.026 / 0.018. Three-step chains: projective plane class 1: 9.8 / 12.3; S^3 class 1: 3.4 / 5.8.
+(Lean / Python CPU, seconds; the same inputs as above.)
 
 Hardware, load and library versions differ between these tables; do not compare numbers across them.

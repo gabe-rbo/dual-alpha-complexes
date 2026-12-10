@@ -94,7 +94,7 @@ their paper ("since active set methods use tolerance variables").
 
 ```bash
 cd lean && lake build verified_alpha && cd ..            # Lean engine (first time clones Mathlib sources)
-export DA_DIR=/path/to/DualAlpha                          # the authors' main directory (default: ~/Repositórios/TabularTopology/related-work/DualAlpha)
+export DA_DIR=/path/to/DualAlpha                          # the authors' main directory (default: ~/DualAlpha)
 export MAPLE="/Applications/Maple 2026/maple"
 python benchmark/run.py --quick                           # smoke test
 python benchmark/run.py --suite all                       # full run, appends to benchmark/results/results.jsonl

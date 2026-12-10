@@ -1,9 +1,9 @@
-"""The alpha complex carried across a sequence of point clouds, by DELTAS.
+"""The alpha complex followed along a sequence of point clouds, by DELTAS.
 
-One radius per state; between consecutive states only the simplices that leave and enter are reported
+One radius per step; between consecutive clouds only the simplices that leave and enter are reported
 (`delta_step`, `delta_chain`; the record of `alpha.alpha_complex_delta`). The formal specification is
-`lean/Carried` (`Carried.record`), and the Lean engine proves `Synthetic.deltaStep_spec` and
-`Synthetic.chainPar_eq` (see the README). Complexes are dicts {k: (n_k, k+1) int64 rows, lexicographic}.
+`lean/DualAlpha/Spec` (`DualAlpha.Spec.record`), and the Lean engine proves `DualAlpha.deltaStep_spec` and
+`DualAlpha.chainPar_eq` (see the README). Complexes are dicts {k: (n_k, k+1) int64 rows, lexicographic}.
 """
 from __future__ import annotations
 
@@ -31,14 +31,14 @@ def _arrays_of(res_arrays: dict, max_dim: int) -> Dict[int, np.ndarray]:
 def delta_step(prev: Dict[int, np.ndarray], Y: np.ndarray, r: float, max_dim: int, *, device=None,
                neighbours: str = "alpha", mem_budget: Optional[int] = None) -> dict:
     """A_l = Alpha(Y, r) (dimensions <= max_dim) as a delta from `prev` (`alpha_complex_delta`, the float
-    QP with its KKT / LP certificates). No simplex-count cap (9 Dec 2026: Gabriel's decision): the build
+    QP with its KKT / LP certificates). No simplex-count cap: the build
     runs to the end or fails (an out-of-memory error propagates; `alpha.LAST_PROGRESS` says the dimension
     and the simplex count reached), never a partial complex.
 
     Membership only (`weights=False`: the record needs no weights), so the dimensions >= 3 take the
     top-down pass of `complexes.alpha._top_down_known` (Lean `topDown_sound`: faces of accepted simplices
     need no QP). This is the PRODUCTION PATH (DUALALPHA_ENGINE=python, the default). The verified reference is the Lean engine
-    (`dualalpha.verified.engine`, proved: `Synthetic.deltaStep_spec`); the two are compared in the tests.
+    (`dualalpha.verified.engine`, proved: `DualAlpha.deltaStep_spec`); the two are compared in the tests.
     Returns dict(A, d (the delta's record), seconds_delta)."""
     t0 = time.perf_counter()
     d = AL.alpha_complex_delta(np.asarray(Y, dtype=np.float64), float(r), prev, max_dim,
@@ -47,23 +47,23 @@ def delta_step(prev: Dict[int, np.ndarray], Y: np.ndarray, r: float, max_dim: in
     return dict(A=_arrays_of(d["arrays"], max_dim), d=d, seconds_delta=time.perf_counter() - t0)
 
 
-def delta_chain(A0: Dict[int, np.ndarray], states: Sequence, max_dim: int, *, device=None,
+def delta_chain(A0: Dict[int, np.ndarray], clouds: Sequence, max_dim: int, *, device=None,
                 neighbours: str = "alpha", mem_budget: Optional[int] = None,
                 workers: Optional[int] = None) -> List[dict]:
-    """`delta_step` along a chain A_0 -> A_1 -> ... (states = [(Y_l, r_l)]): one dict(A, d, seconds_delta) per
-    state, the same as calling `delta_step` state after state.
+    """`delta_step` along a chain A_0 -> A_1 -> ... (clouds = [(Y_l, r_l)]): one dict(A, d, seconds_delta) per
+    step, the same as calling `delta_step` step after step.
 
-    `workers` (default: env DUALALPHA_WORKERS, else 1) > 1 builds up to that many states at once in threads
+    `workers` (default: env DUALALPHA_WORKERS, else 1) > 1 builds up to that many clouds at once in threads
     (torch and NumPy release the GIL in their kernels; one process, so one CUDA context), then records each
     against its predecessor IN ORDER. Exact because the new complex does not depend on the previous one —
     only the record does (Lean `deltaStep_eq`: `deltaStep C d prev = deltaStepOf C d (build C d) prev`;
-    `chainPar_eq`: building a window of states concurrently and recording in order is the sequential
-    chain). `seconds_delta` of a state is then its own build's wall time plus its record (builds overlap)."""
+    `chainPar_eq`: building a window of clouds concurrently and recording in order is the sequential
+    chain). `seconds_delta` of a step is then its own build's wall time plus its record (builds overlap)."""
     import os
     w = int(os.environ.get("DUALALPHA_WORKERS", "1")) if workers is None else int(workers)
-    if w <= 1 or len(states) < 2:
+    if w <= 1 or len(clouds) < 2:
         out, prev = [], A0
-        for Y, r in states:
+        for Y, r in clouds:
             st = delta_step(prev, Y, r, max_dim, device=device, neighbours=neighbours, mem_budget=mem_budget)
             out.append(st)
             prev = st["A"]
@@ -79,12 +79,12 @@ def delta_chain(A0: Dict[int, np.ndarray], states: Sequence, max_dim: int, *, de
         b["seconds"] = time.perf_counter() - t0
         return b
 
-    jobs = iter(states)
+    jobs = iter(clouds)
     out, prev = [], A0
     with ThreadPoolExecutor(max_workers=w) as ex:
-        pending = deque(ex.submit(build, *st) for st in itertools.islice(jobs, w))   # a window of w states
+        pending = deque(ex.submit(build, *st) for st in itertools.islice(jobs, w))   # a window of w clouds
         while pending:
-            b = pending.popleft().result()                       # in state order
+            b = pending.popleft().result()                       # in step order
             nxt = next(jobs, None)
             if nxt is not None:
                 pending.append(ex.submit(build, *nxt))
@@ -141,5 +141,5 @@ def compare_verified(step: dict, v: dict, max_dim: int, where: str = "") -> None
                            f"(verified)")
     if bad:
         raise VerifiedMismatch(f"{where}: the float alpha complex differs from the VERIFIED one (the verified "
-                               f"result is the authority; the item stops): " + "; ".join(bad[:12]))
+                               f"result is the authority; the run stops): " + "; ".join(bad[:12]))
 

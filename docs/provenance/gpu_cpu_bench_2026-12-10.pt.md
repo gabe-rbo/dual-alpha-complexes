@@ -1,9 +1,9 @@
-# Benchmark GPU vs CPU do complexo alfa carregado (10 dez 2026)
+# Benchmark GPU vs CPU do complexo alfa incremental (cadeia de deltas) (10 dez 2026)
 
 Quatro caminhos para o mesmo cálculo (o complexo alfa A_0 e a cadeia A_0 → A_1 → … → A_K de um par
-(tabela, classe)): o **motor Lean** (`TT_ENGINE=lean`, Lean 4 → C, CPU, a referência verificada), o **Python em CPU**,
+nuvem de pontos): o **motor Lean** (`DUALALPHA_ENGINE=lean`, Lean 4 → C, CPU, a referência verificada), o **Python em CPU**,
 o **Python em MPS** (Apple) e o **Python em CUDA**. `bench.py` mede os quatro; `colab_bench.py` o dirige no Colab
-(`run_on_colab.md`). Não usa o TabPFN: as entradas são tabelas piloto e mapas sintéticos.
+(`run_on_colab.md`). Não usa nenhum modelo: as entradas são nuvens de pontos amostradas de variedades e mapas suaves delas.
 
 ## Arquivos
 
@@ -16,8 +16,8 @@ o **Python em MPS** (Apple) e o **Python em CUDA**. `bench.py` mede os quatro; `
 
 ## Condições do Mac
 
-MacBook com M1 e 8 GB de RAM (8 núcleos, 4 threads do torch, MPS disponível), K = 3 estados de cadeia depois de A_0,
-melhor de R = 1 medição depois de 1 aquecimento, janela do motor Lean `TT_ENGINE_STATES=2`. Tempo = A_0 do zero + a cadeia.
+MacBook com M1 e 8 GB de RAM (8 núcleos, 4 threads do torch, MPS disponível), K = 3 passos de cadeia depois de A_0,
+melhor de R = 1 medição depois de 1 aquecimento, janela do motor Lean `DUALALPHA_ENGINE_WINDOW=2`. Tempo = A_0 do zero + a cadeia.
 Quatro itens: `klein_bottle:0` (N = 500), `projective_plane_circle:1` (N = 669), `projective_plane_circle:0`
 (ppc c0, N = 1688, R^7) e `spherical_space:0` (N = 1667, R^10).
 

@@ -1,14 +1,12 @@
 """
-The production engine (`dualalpha.verified.engine`, the Lean executable built from `lean/Synthetic`) and
-the compiled event classifier () against the Python reference.
+The production engine (`dualalpha.verified.engine`, the Lean executable built from `lean/DualAlpha`) and
+against the Python reference.
 
-* GOLDEN OUTPUTS: the engine's output files for committed inputs (`tests/golden/*.in`: a pilot item, a
-  3-state chain, two exact-tie cases) are compared BYTE FOR BYTE with the committed `*.out`; the golden
+* GOLDEN OUTPUTS: the engine's output files for committed inputs (`tests/golden/*.in`: a knotted
+  3-step chain, a ring cloud, two exact-tie cases) are compared BYTE FOR BYTE with the committed `*.out`; the golden
   chain and the tie cases are also compared with the Python reference.
 * The engine equals the Python float path (`alpha_complex_dual` / `alpha_complex_delta`) on random clouds
   and along delta chains, in every field (arrays, deleted / kept / inserted rows, the four counts).
-* The classifier equals numpy's threshold rule, including exact ties (d = 2 r exactly) and the next
-  floats on both sides, and invalid states.
 
 Skips when an executable is not built (`cd lean && lake build verified_alpha`).
 """
@@ -137,7 +135,7 @@ def test_exact_ties():
 def test_tie_counts_follow_the_exact_specification():
     """4 cocircular points (pairwise 5*sqrt 2 and, across, 10 = 2r) at r = 5 and r = 5^- (tests/golden/
     ties_r5, ties_below5): the complexes are equal; the edge counts of the Lean engine are the EXACT
-    specification's (`Carried.record`: candidates = pairs at distance <= 2r exactly), the reference's float
+    specification's (`DualAlpha.Spec.record`: candidates = pairs at distance <= 2r exactly), the reference's float
     candidate set (outward margin) also takes the two diagonals at r = 5^-: insert_tests[1] = 6 there, 4 in
     Lean and in the specification (the golden ties_below5.out holds 4)."""
     _need()
@@ -233,7 +231,7 @@ def test_undecided_status_raises(tmp_path, monkeypatch):
 def test_python_reference_refuses_extreme_scales():
     """The Python float reference used to return a WRONG complex silently at extreme scales (0 vertices at
     radius 1e-300 or 2^-600, subnormal coordinates): it now raises ReferenceScaleError; the Lean engine
-    (exact dyadics) is scale invariant (`Synthetic.alphaMem_smul`) and gives the unscaled complex."""
+    (exact dyadics) is scale invariant (`DualAlpha.alphaMem_smul`) and gives the unscaled complex."""
     from dualalpha.alpha import ReferenceScaleError
     rng = np.random.default_rng(0)
     X = rng.normal(size=(30, 2))

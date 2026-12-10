@@ -27,7 +27,7 @@ import time
 import numpy as np
 import torch
 
-from dualalpha import carried as CA
+from dualalpha import chain as CH
 from dualalpha.verified import engine as EN
 from dualalpha.verified.binding import available
 
@@ -93,7 +93,7 @@ def run(path, P, r, d, states):
     else:
         dev = "cpu" if path == "python-cpu" else None
         A0 = EN.alpha_complex(P, r, d, engine_="python", device=dev)
-        steps = CA.delta_chain(A0, states, d, device=dev)
+        steps = CH.delta_chain(A0, states, d, device=dev)
     if torch.cuda.is_available():
         torch.cuda.synchronize()
     return time.perf_counter() - t0, A0, steps

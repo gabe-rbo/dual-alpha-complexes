@@ -1,7 +1,7 @@
 """
 Simplicial complexes, flag-complex constructions, and boundary operators.
 
-This is the substrate layer: the complex carries no manifold hypothesis, it is a
+This is the substrate layer: the complex carries no manifold hypothesis; it is a
 finite abstract simplicial complex and nothing more.
 
 Simplices are sorted tuples of vertex indices. Orientation is the increasing-index

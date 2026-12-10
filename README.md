@@ -162,7 +162,7 @@ automatically (CUDA, else MPS, else CPU); pass `device="cpu"` to force it.
 | `dualalpha.simplicial.SimplicialComplex` | closure-checked complex, boundary matrices, links, skeleta, Rips complexes |
 
 Environment knobs: `DUALALPHA_MEM_BUDGET_GIB`, `DUALALPHA_GPU_SHARE`, `DUALALPHA_TOPDOWN`, `DUALALPHA_PRUNE`,
-`DUALALPHA_ENGINE`, `DUALALPHA_BIN` (path to `verified_alpha`), `DUALALPHA_STATES` (concurrent states in `delta_chain`).
+`DUALALPHA_ENGINE`, `DUALALPHA_BIN` (path to `verified_alpha`), `DUALALPHA_WORKERS` (concurrent states in `delta_chain`).
 Memory is budgeted per device (`mem_budget=`); on a CUDA out-of-memory error the build is retried with half the budget.
 
 ## Lean

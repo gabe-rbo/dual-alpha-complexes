@@ -1,23 +1,20 @@
 name = "DualAlpha"
-# Everything here is built by `lake build`: the specification (Carried), the executable engine and
-# its proofs (Synthetic) and the executable verified_alpha.
-defaultTargets = ["Carried", "Synthetic", "verified_alpha"]
+# Everything here is built by `lake build`: the library (the specification `DualAlpha.Spec`, the
+# executable engine `DualAlpha.Exec` and its proofs `DualAlpha.Proofs`) and the executable.
+defaultTargets = ["DualAlpha", "verified_alpha"]
 
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4"
 rev = "65df78ff81d1b61418f75fb685859409b5a85754"
 
-# Specification of the alpha complex, the delta record and the carried chain (Mathlib).
+# `DualAlpha/Spec` (Mathlib): the specification of the alpha complex, the delta record and the
+# interleaving chain. `DualAlpha/Exec` (Lean core only): the verified executable engine.
+# `DualAlpha/Proofs` (Mathlib + Spec): its proofs. See DualAlpha/README.md.
 [[lean_lib]]
-name = "Carried"
-
-# The verified alpha complex: executable part (Synthetic/Exec, Lean core only) and proofs
-# (Synthetic/Proofs, Mathlib + Carried). See Synthetic/README.md.
-[[lean_lib]]
-name = "Synthetic"
-globs = ["Synthetic.+"]
+name = "DualAlpha"
+globs = ["DualAlpha.+"]
 
 [[lean_exe]]
 name = "verified_alpha"
-root = "Synthetic.Main"
+root = "DualAlpha.Main"

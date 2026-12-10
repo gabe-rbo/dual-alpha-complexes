@@ -282,7 +282,7 @@ def alpha_chain(A0: Dict[int, np.ndarray], states: Sequence[Tuple[np.ndarray, fl
     if engine(engine_) == "lean":
         return alpha_chain_lean(A0, states, max_dim)
     from .. import carried as CA
-    # sequential, or DUALALPHA_STATES builds at once in worker processes (`chainPar_eq`, `CA.delta_chain`)
+    # sequential, or DUALALPHA_WORKERS builds at once in worker processes (`chainPar_eq`, `CA.delta_chain`)
     return CA.delta_chain(A0, states, max_dim, device=device, neighbours=neighbours)
 
 

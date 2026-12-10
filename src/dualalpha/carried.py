@@ -53,14 +53,14 @@ def delta_chain(A0: Dict[int, np.ndarray], states: Sequence, max_dim: int, *, de
     """`delta_step` along a chain A_0 -> A_1 -> ... (states = [(Y_l, r_l)]): one dict(A, d, seconds_delta) per
     state, the same as calling `delta_step` state after state.
 
-    `workers` (default: env DUALALPHA_STATES, else 1) > 1 builds up to that many states at once in threads
+    `workers` (default: env DUALALPHA_WORKERS, else 1) > 1 builds up to that many states at once in threads
     (torch and NumPy release the GIL in their kernels; one process, so one CUDA context), then records each
     against its predecessor IN ORDER. Exact because the new complex does not depend on the previous one —
     only the record does (Lean `deltaStep_eq`: `deltaStep C d prev = deltaStepOf C d (build C d) prev`;
     `chainPar_eq`: building a window of states concurrently and recording in order is the sequential
     chain). `seconds_delta` of a state is then its own build's wall time plus its record (builds overlap)."""
     import os
-    w = int(os.environ.get("DUALALPHA_STATES", "1")) if workers is None else int(workers)
+    w = int(os.environ.get("DUALALPHA_WORKERS", "1")) if workers is None else int(workers)
     if w <= 1 or len(states) < 2:
         out, prev = [], A0
         for Y, r in states:

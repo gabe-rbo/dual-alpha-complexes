@@ -55,8 +55,9 @@ mathematics of the original algorithm.
 - **A formally verified reference in Lean 4**: an executable engine (compiled to C) whose output is the alpha
   complex of the integer configuration, with theorems about the *compiled definitions*.
 
-A comparison with the original MAPLE implementation has **not** been done; it is future work. This README makes no
-claim about relative speed against the original code.
+A timing comparison with the original MAPLE implementation, on identical inputs and one machine, is in
+[`benchmark/`](benchmark/README.md); the speedups there are modest (see below) and reflect implementation and hardware
+use, not a better algorithm.
 
 ## Correctness
 
@@ -221,11 +222,18 @@ These clouds are small; on them the Lean executable is as fast as or faster than
 was available for this run, so the CUDA/MPS column is empty.
 
 Earlier measurements from the origin repository (Apple M1 CPU/MPS, a partial Colab L4 run, the Lean engine) are
-tabulated, with their hardware and caveats, in [`docs/benchmarks_context.md`](docs/benchmarks_context.md). Summary
-of what they do and do not say: on the M1, the integrated GPU did not help; the Python path was ahead of the Lean
-engine on one large chain and behind on small items and one S^3-quotient; CUDA on the large items was **not
-measured**. **We have not benchmarked against the original MAPLE implementation**, and we make no claim about how
-this code compares with it; that is future work.
+tabulated, with their hardware and caveats, in [`docs/benchmarks_context.md`](docs/benchmarks_context.md). On the M1, the
+integrated GPU did not help; CUDA on large items was **not measured**.
+
+### Comparison with the original MAPLE implementation
+
+[`benchmark/`](benchmark/README.md) runs the authors' unmodified Maple code (`getalpha`) and this repository on the
+same clouds, radius and maximum dimension (Apple M1, 8 GB; 45 cases, N up to 800, ambient dimension 2 to 16; warm-up excluded,
+best of up to 3, construction only). Result: ours was faster in every case, by a median of 3.1x (Python CPU), 2.8x (Python MPS)
+and 5.0x (Lean engine), range 1.0x to 11.9x, shrinking to about 2x in the largest, highest-dimensional case (`R^16`, 1.7M tetrahedra, 125 s vs about 58 s).
+Caveats: their code is an interpreted reference implementation and single-threaded while ours uses several cores, so this
+measures implementation and hardware use, not the algorithm; the GPU did not help. Simplex sets were identical on 41 of 45
+cases; on the other 4, Maple's output lacks 1 to 8 borderline simplices that all three of our paths return (see the benchmark README).
 
 ## Limitations
 
@@ -242,7 +250,7 @@ this code compares with it; that is future work.
   complexes and the inserted/deleted rows agree.
 - **Scope.** Weighted (power) balls are supported by the Python path; the Lean engine handles the unweighted
   complex. Only simplices up to `max_dim` are returned (the look-ahead may inspect higher ones internally).
-- **No comparison with the original MAPLE code** (see above).
+- **The MAPLE comparison is limited** to one machine, N <= 800 and `max_dim <= 3`; the paper's largest examples were not reproduced (see `benchmark/README.md`).
 
 ## Citation
 

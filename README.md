@@ -171,7 +171,11 @@ lake exe cache get && lake build   # specification + proofs (Mathlib's compiled 
 ```
 
 Axiom audit: `lean/Synthetic/Proofs/Axioms.lean` contains `#print axioms` for every theorem above; building it
-prints them. `LEAN_BUILD_RESULT_PLACEHOLDER`
+prints them. 
+
+Verified in this repository (10 Dec 2026, Lean v4.36.0, Mathlib `65df78f`): `lake build Carried Synthetic verified_alpha`
+completes successfully (18347 jobs, no `sorry`), and the audit prints, for every theorem listed in
+`Proofs/Axioms.lean`, the axioms `[propext, Classical.choice, Quot.sound]` (`filterB_eq` uses only `propext`).
 
 The Python binding finds the executable via `DUALALPHA_BIN`, `lean/.lake/build/bin/verified_alpha`, or `PATH`;
 with it built, `alpha_complex(..., engine_="lean")` and the engine tests run.
@@ -179,7 +183,7 @@ with it built, `alpha_complex(..., engine_="lean")` and the engine tests run.
 ## Tests
 
 ```bash
-pytest -q           # TEST_RESULT_PLACEHOLDER
+pytest -q           # 81 passed, 3 skipped (no CUDA / MPS device) in ~70 s, 2 CPU cores, Lean binary built
 ```
 
 The suite covers: alpha complex vs an independent Delaunay-Cech construction (same Betti numbers, subcomplex),
@@ -200,7 +204,21 @@ python benchmarks/bench.py --quick       # smoke test
 python benchmarks/bench.py               # larger clouds
 ```
 
-`BENCH_PLACEHOLDER`
+Result of one run of `python benchmarks/bench.py` (10 Dec 2026; 2 vCPU x86_64 Linux VM, torch 2.11.0 CPU, no GPU;
+`A_0` plus a 3-state chain, radius 1.8 x median nearest-neighbour distance, `max_dim = 3`, N = 400; one
+measurement each, so treat differences of tens of percent as noise; `python-cpu` includes first-call warm-up).
+Output identical across both paths in every row (simplices and delta records):
+
+| cloud | N | simplices in A_0 (dim <= 3) | Python CPU | Lean |
+|---|---|---|---|---|
+| S^2 in R^3 | 400 | 1995 | 0.44 s | 0.19 s |
+| torus in R^3 | 400 | 2157 | 0.39 s | 0.18 s |
+| RP^2 (Veronese) in R^6 | 400 | 1988 | 0.33 s | 0.22 s |
+| S^3 in R^4 | 400 | 9714 | 1.06 s | 0.80 s |
+| S^2 in R^24 | 400 | 1846 | 0.25 s | 0.48 s |
+
+These clouds are small; on them the Lean executable is as fast as or faster than the Python path on CPU. No GPU
+was available for this run, so the CUDA/MPS column is empty.
 
 Earlier measurements from the origin repository (Apple M1 CPU/MPS, a partial Colab L4 run, the Lean engine) are
 tabulated, with their hardware and caveats, in [`docs/benchmarks_context.md`](docs/benchmarks_context.md). Summary
